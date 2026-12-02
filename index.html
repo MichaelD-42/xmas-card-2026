@@ -881,6 +881,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       text(x, y, k, 9, 9, { fill: '#9fb9dd', 'letter-spacing': '1.5' });
       text(x, y + 17, v, 15, 9);
     });
+    text(tx + tw, ty + th + 18, 'Co-Authored-By: Claude Opus 5.5', 11, 9, { 'text-anchor': 'end', fill: '#9fb9dd', 'letter-spacing': '0.5' });
 
     // hint rings: one per test step, hidden once that step is done
     const hintG = el('g', {});
@@ -1167,6 +1168,28 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     const lp = lowpass(3500, hold(t, 0.01, v, d, 0.15, bus));
     notes.forEach(n => osc('sine', hz(n), t, t + d + 0.2, lp).setPeriodicWave(organWave));
   }
+  // choir "aah": detuned saws through two vowel formants (about 800 and 1150 Hz), slow swell
+  function choirI(notes, t, d, v, bus) {
+    const g = actx.createGain(), formants = [800, 1150].map(f => {
+      const b = actx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 5; b.connect(g); return b;
+    });
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.4);
+    g.gain.setValueAtTime(v, t + d);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 1);
+    g.connect(bus);
+    notes.forEach(n => [-8, 8].forEach(c => { const o = osc('sawtooth', hz(n), t, t + d + 1.1, formants[0]); o.connect(formants[1]); o.detune.value = c; }));
+  }
+  // whammy-bar dive bomb: holds the note, then drops it three octaves
+  function diveI(n, t, d, v, bus) {
+    const f = hz(n), out = drive(hold(t, 0.01, v, d, 0.4, bus), 3200, metalCurve);
+    [0, 7].forEach(c => {
+      const o = osc('sawtooth', f, t, t + d + 0.5, out);
+      o.detune.value = c;
+      o.frequency.setValueAtTime(f, t + d * 0.35);
+      o.frequency.exponentialRampToValueAtTime(f / 8, t + d);
+    });
+  }
   function bassI(n, t, d, v, bus) { osc('sawtooth', hz(n), t, t + d + 0.1, lowpass(700, hold(t, 0.005, v, d, 0.08, bus))); }
   function kick(t, v, bus) {
     const o = osc('sine', 140, t, t + 0.4, amp(t, 0.002, v, t + 0.35, bus));
@@ -1196,7 +1219,8 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   };
 
   // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain), escalating in 12/8:
-  // bars 1-4 calm (celesta, organ), fill, rest of verse 1 classic rock, fill, verse 2 heavy metal.
+  // bars 1-4 calm (celesta, organ), fill, rest of verse 1 classic rock, fill, verse 2 heavy metal,
+  // fill, verse 3 symphonic power metal a whole step up (choir, gallop), dive bomb, celesta run back to the start.
   const SN_A = [[67, 1.5], [69, 0.5], [67, 1], [64, 3]], SN_B = [[69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1]];
   const SN_MEL = [SN_A, SN_A, [[74, 2], [74, 1], [71, 3]], [[72, 2], [72, 1], [67, 3]], SN_B, SN_A, SN_B, SN_A,
     [[74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1]], [[72, 3], [76, 3]],
@@ -1208,20 +1232,33 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     return j < 0 ? (o - 1) * 12 + C_MAJOR[j + 7] : o * 12 + C_MAJOR[j];
   };
   console.assert(thirdBelow(64) === 60 && thirdBelow(60) === 57 && thirdBelow(62) === 59, 'thirdBelow');
-  const SN_E = 0.33, SN_LEN = 144;   // seconds per eighth, eighths per loop (two verses)
+  const SN_E = 0.33, SN_LEN = 222;   // three verses of 72 eighths plus a 6-eighth run back   // seconds per eighth, eighths per loop (two verses)
   const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s) or volume, length]
     const ev = [];
-    for (let v = 0; v < 2; v++) SN_MEL.forEach((bar, b) => {
-      const p0 = v * 72 + b * 6, part = 6 / SN_CH[b].length, m = v ? 'metal' : b < 4 ? 'calm' : 'rock';
+    for (let v = 0; v < 3; v++) SN_MEL.forEach((bar, b) => {
+      const p0 = v * 72 + b * 6, part = 6 / SN_CH[b].length, m = ['', 'metal', 'power'][v] || (b < 4 ? 'calm' : 'rock');
+      const key = m === 'power' ? 2 : 0, heavy = m === 'metal' || m === 'power';   // power metal: key change up a whole step
+      if (m === 'power' && b === 11) {   // last bar: everything holds, the lead dives, then the run back
+        const r = CHORDS.C.bass - 12 + key;
+        ev.push([p0, 'dive', 60 + key, 6], [p0, 'mpower', r, 6], [p0, 'bass', r, 6], [p0, 'choir', CHORDS.C.pad.map(n => n + key), 6], [p0, 'kick'], [p0, 'crash']);
+        [60, 64, 67, 72, 76, 79, 84, 88].forEach((n, i) => ev.push([216 + i * 0.5, 'bell', n, 1]));
+        return;
+      }
       let p = p0;
       bar.forEach(([n, l]) => {
         if (m === 'calm') ev.push([p, 'bell', n + 12, l]);
-        else ev.push([p, m === 'metal' ? 'mlead' : 'lead', n, l]);
-        if (m === 'metal') ev.push([p, 'harmony', thirdBelow(n), l]);   // twin-guitar harmony
+        else ev.push([p, heavy ? 'mlead' : 'lead', n + key, l]);
+        if (heavy) ev.push([p, 'harmony', thirdBelow(n) + key, l]);   // twin-guitar harmony
+        if (m === 'power') ev.push([p, 'sparkle', n + 24 + key, l]);   // celesta on top
         p += l;
       });
       SN_CH[b].forEach((name, k) => {
-        const c = CHORDS[name], pc = p0 + k * part, r = c.bass >= 48 ? c.bass - 12 : c.bass;
+        const c = CHORDS[name], pc = p0 + k * part, r = (c.bass >= 48 ? c.bass - 12 : c.bass) + key;
+        if (m === 'power') {
+          ev.push([pc, 'choir', c.pad.map(n => n + key), part]);
+          for (let i = 0; i < part; i++) ev.push([pc + i, 'mpower', r, 0.5], [pc + i + 0.5, 'chug', r], [pc + i + 0.75, 'chug', r], [pc + i, 'bass', r, 1]);   // gallop
+          return;
+        }
         if (m !== 'metal') ev.push([pc, 'organ', c.pad, part]);
         if (m === 'calm') ev.push([pc, 'bass', c.bass, part]);
         else if (m === 'rock') {
@@ -1233,6 +1270,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       else if (m === 'rock') {
         ev.push([p0, 'kick'], [p0 + 3, 'snare', 0.22], [p0 + 5, 'kick']);
         for (let i = 0; i < 6; i++) ev.push([p0 + i, 'hat', i % 3 ? 0.03 : 0.06]);
+      } else if (m === 'power') {
+        for (let i = 0; i < 6; i++) ev.push([p0 + i, 'dkick'], [p0 + i + 0.5, 'dkick'], [p0 + i + 0.75, 'dkick'], [p0 + i, 'hat', 0.05]);   // kicks follow the gallop
+        ev.push([p0 + 3, 'snare', 0.28], [p0, 'crash']);
       } else {
         for (let i = 0; i < 12; i++) ev.push([p0 + i / 2, 'dkick']);   // double bass drum on sixteenths
         ev.push([p0 + 3, 'snare', 0.26]);
@@ -1242,6 +1282,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     });
     ev.push([21, 'snare', 0.12], [22, 'snare', 0.16], [23, 'snare', 0.22], [24, 'crash']);   // fill into rock
     for (let i = 0; i < 6; i++) ev.push([69 + i / 2, 'snare', 0.1 + i * 0.03]);                   // faster fill into metal
+    for (let i = 0; i < 12; i++) ev.push([141 + i / 4, 'snare', 0.08 + i * 0.02]);                // snare roll into the key change
     return ev.sort((a, b) => a[0] - b[0]);
   })();
   const SN_PLAY = {
@@ -1259,6 +1300,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     mpower: (n, d, t) => powerI([n, n + 7, n + 12], t, d * 0.9, 0.04, musicBus, metalCurve, 2000),
     chug: (n, d, t) => powerI([n, n + 7], t, 0.1, 0.035, musicBus, metalCurve, 1200),
     dkick: (n, d, t) => kick(t, 0.3, musicBus),
+    choir: (n, d, t) => choirI(n, t, d, 0.12, musicBus),
+    sparkle: (n, d, t) => bellI(n, t, d + 0.6, 0.04, musicBus),
+    dive: (n, d, t) => diveI(n, t, d, 0.05, musicBus),
   };
   function scheduleMusic() {
     for (;;) {
