@@ -144,6 +144,10 @@ text.hl { fill: var(--led); }
 .wire { fill: none; stroke: var(--line-dim); stroke-width: 1; }
 .wire.live { stroke: var(--led); }
 .flake { stroke: var(--line); stroke-width: 1; opacity: 0.55; fill: none; }
+#snow { pointer-events: none; }
+/* Only the invisible .hit shapes take clicks; every drawn line lets them through. */
+#art * { pointer-events: none; }
+#art .hit { pointer-events: all; }
 .hit { fill: transparent; stroke: none; pointer-events: all; }
 .balloon, .present, .bomrow { cursor: pointer; outline: none; }
 .present { transform-box: fill-box; transform-origin: 50% 100%; }
@@ -358,20 +362,20 @@ svg text.year-flash { fill: var(--led); }
     { y0: -50, y1: -84, w: 27 },
     { y0: -68, y1: -100, w: 18 },
   ];
-  const BAUBLES = [[-28, -14, 3], [18, -18, 3], [34, -12, 2.8], [-10, -36, 2.6], [22, -40, 2.6], [-20, -54, 2.4], [10, -60, 2.4], [-6, -76, 2.2], [5, -86, 2]];
+  // Baubles sit in the bands between the LED rows, so their click areas never touch an LED or a present.
+  const BAUBLES = [[-22, -35, 2.6], [-4, -35, 2.6], [15, -35, 2.6], [-15, -51.5, 2.8], [10, -51.5, 2.8], [-9, -69.5, 2.4], [8, -69.5, 2.4], [1, -88.5, 2]];
   const PRESENTS = [
     { x: -46, w: 20, h: 16 }, { x: -24, w: 16, h: 24 }, { x: 6, w: 24, h: 15 }, { x: 28, w: 15, h: 12 }, { x: 44, w: 12, h: 10 },
   ];
-  const LEDS = [];
-  TIERS.forEach(t => {
-    const yRow = t.y0 - (t.y0 - t.y1) * 0.28;
+  // One LED row per tier: row height and LED count chosen so rows clear the presents and the baubles.
+  const LED_ROWS = [{ y: -28, n: 7 }, { y: -43, n: 7 }, { y: -61, n: 6 }, { y: -79, n: 4 }];
+  const LEDS = TIERS.map((t, ti) => {
+    const { y: yRow, n } = LED_ROWS[ti];
     const hw = t.w * (yRow - t.y1) / (t.y0 - t.y1);
-    const row = [];
-    for (let i = 0; i < 7; i++) {
-      const u = (i + 0.5) / 7;
-      row.push({ x: (-0.82 + 1.64 * u) * hw, y: yRow + Math.sin(u * Math.PI) * 3 - u * 2 });
-    }
-    LEDS.push(row);
+    return Array.from({ length: n }, (_, i) => {
+      const u = (i + 0.5) / n;
+      return { x: (-0.82 + 1.64 * u) * hw, y: yRow + Math.sin(u * Math.PI) * 2 - u };
+    });
   });
   const LED_COUNT = LEDS.flat().length;
 
@@ -584,7 +588,7 @@ svg text.year-flash { fill: var(--led); }
       const g = el('g', { class: 'bauble click', role: 'button', tabindex: 0, 'aria-label': S.tests[2] });
       g.style.transformBox = 'view-box';
       g.style.transformOrigin = `${X(x)}px ${Y(y) - r * U * 0.9 - 10}px`;
-      el('circle', { cx: X(x), cy: Y(y), r: Math.max(13, r * U * 0.9 + 4), class: 'hit' }, g);
+      el('circle', { cx: X(x), cy: Y(y), r: r * U * 0.9 + 3, class: 'hit' }, g);
       tag(el('circle', { cx: X(x), cy: Y(y), r: r * U * 0.9, class: 'ink thin' }, g, 3), 2);
       onActivate(g, () => ringBauble(g));
     });
@@ -615,7 +619,7 @@ svg text.year-flash { fill: var(--led); }
       leds.push(tag(n, 3));
     });
     LEDS.flat().forEach((p, i) => {
-      const h = el('circle', { cx: X(p.x), cy: Y(p.y), r: 9, class: 'hit click', role: 'button', 'aria-label': `LED ${i + 1}` });
+      const h = el('circle', { cx: X(p.x), cy: Y(p.y), r: 8, class: 'hit click', role: 'button', 'aria-label': `LED ${i + 1}` });
       h.addEventListener('click', () => clickLed(i));
     });
 
@@ -624,7 +628,8 @@ svg text.year-flash { fill: var(--led); }
       const lidH = 3.2;
       const g = el('g', { class: 'present' + (i === 2 ? ' rattle' : ''), tabindex: 0, role: 'button', 'aria-label': S.openGift(i + 1) });
       const x0 = X(p.x - p.w / 2), top = Y(-p.h), lidBottom = Y(-p.h + lidH);
-      el('rect', { x: x0 - 4, y: top - 60, width: p.w * U + 8, height: p.h * U + 60, class: 'hit' }, g);
+      // click area: the box plus the lid overhang (3 px) and 0.5 px, nothing above the lid
+      el('rect', { x: x0 - 3.5, y: top - 2, width: p.w * U + 7, height: GY - top + 2, class: 'hit' }, g);
       tag(el('rect', { x: x0, y: lidBottom, width: p.w * U, height: GY - lidBottom, class: 'ink' }, g, 3), 4);
       tag(el('line', { x1: X(p.x), y1: lidBottom, x2: X(p.x), y2: GY, class: 'ink thin' }, g, 3), 4);
       tag(el('line', { x1: x0, y1: Y(-p.h * 0.45), x2: X(p.x + p.w / 2), y2: Y(-p.h * 0.45), class: 'ink thin' }, g, 3), 4);
@@ -663,14 +668,15 @@ svg text.year-flash { fill: var(--led); }
     const balloons = [
       { n: 1, to: [X(4), Y(-106)], at: [760, 120] },
       { n: 3, to: [X(LEDS[1][5].x), Y(LEDS[1][5].y)], at: [760, 230] },
-      { n: 2, to: [X(19), Y(-19)], at: [760, 330] },
-      { n: 5, to: [X(30), Y(-28)], at: [760, 440] },
-      { n: 4, to: [X(18), Y(-10)], at: [760, 560] },
+      { n: 2, to: [X(15), Y(-35)], at: [760, 330] },
+      { n: 5, to: [X(18), Y(-46)], at: [760, 440] },
+      { n: 4, to: [X(12), Y(-8)], at: [760, 560] },
     ];
     balloons.forEach(b => {
       const g = el('g', { class: 'balloon', tabindex: 0, 'aria-label': `${S.itemWord} ${b.n}: ${S.parts[b.n][0]}` });
-      tag(el('line', { x1: b.at[0] - 16, y1: b.at[1], x2: b.to[0], y2: b.to[1], class: 'ink thin dim fade' }, g, 6), b.n);
-      el('circle', { cx: b.to[0], cy: b.to[1], r: 2.2, fill: '#9fb9dd', class: 'fade' }, g, 6);
+      // leader line and end dot cross the tree, so they must not catch the pointer
+      tag(el('line', { x1: b.at[0] - 16, y1: b.at[1], x2: b.to[0], y2: b.to[1], class: 'ink thin dim fade', 'pointer-events': 'none' }, g, 6), b.n);
+      el('circle', { cx: b.to[0], cy: b.to[1], r: 2.2, fill: '#9fb9dd', class: 'fade', 'pointer-events': 'none' }, g, 6);
       el('circle', { cx: b.at[0], cy: b.at[1], r: 22, class: 'hit' }, g);
       tag(el('circle', { cx: b.at[0], cy: b.at[1], r: 16, class: 'ink thin' }, g, 6), b.n);
       tag(text(b.at[0], b.at[1] + 6, String(b.n), 17, 6, { 'text-anchor': 'middle' }, g), b.n);
@@ -766,7 +772,7 @@ svg text.year-flash { fill: var(--led); }
     [
       ['present', X(hp.x), Y(-hp.h) - 8],
       ['spec', 760, 230],
-      ['bauble', X(18), Y(-18)],
+      ['bauble', X(-4), Y(-35)],
       ['star', X(0), Y(-104)],
       ['led', X(hled.x), Y(hled.y)],
       ['ecr', rx + rw - 40, ry + 40],
