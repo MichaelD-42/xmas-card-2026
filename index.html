@@ -1072,7 +1072,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   }
 
   /* ---------- sound: everything is synthesized here, no audio files ---------- */
-  let actx = null, musicBus, fxBus, noise, curve, organWave, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
+  let actx = null, musicBus, fxBus, noise, curve, metalCurve, organWave, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDI note number to frequency
 
   function audio() {
@@ -1091,7 +1091,8 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         const nd = noise.getChannelData(0);
         for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
         curve = new Float32Array(2048);   // soft clipping, like an overdriven tube amp
-        for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(4 * (i / 1023.5 - 1));
+        metalCurve = new Float32Array(2048);   // the same, pushed into hard saturation
+        for (let i = 0; i < curve.length; i++) { const x = i / 1023.5 - 1; curve[i] = Math.tanh(4 * x); metalCurve[i] = Math.tanh(12 * x); }
         // tonewheel organ: drawbar-like mix of the first harmonics
         organWave = actx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.7, 0.45, 0.3, 0, 0.15]));
         musicBus = actx.createGain(); fxBus = actx.createGain();
@@ -1127,9 +1128,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     return g;
   }
   function lowpass(f, dest) { const b = actx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.7; b.connect(dest); return b; }
-  function drive(dest, cabinet) {   // amp distortion, then a low-pass standing in for the speaker cabinet
+  function drive(dest, cabinet, c = curve) {   // amp distortion, then a low-pass standing in for the speaker cabinet
     const ws = actx.createWaveShaper();
-    ws.curve = curve; ws.oversample = '4x';
+    ws.curve = c; ws.oversample = '4x';
     ws.connect(lowpass(cabinet, dest));
     return ws;
   }
@@ -1150,16 +1151,16 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     osc('sine', f * 4, t, t + d + 0.05, mi);
   }
   // lead guitar: two saws into the amp, vibrato fades in after the attack
-  function leadI(n, t, d, v, bus) {
-    const f = hz(n), out = drive(hold(t, 0.01, v, d, 0.2, bus), 3200), vib = actx.createGain();
+  function leadI(n, t, d, v, bus, c = curve) {
+    const f = hz(n), out = drive(hold(t, 0.01, v, d, 0.2, bus), 3200, c), vib = actx.createGain();
     vib.gain.setValueAtTime(0, t);
     vib.gain.setTargetAtTime(f * 0.008, t + 0.2, 0.15);
     osc('sine', 5.5, t, t + d + 0.3, vib);
     [0, 7].forEach(c => { const o = osc('sawtooth', f, t, t + d + 0.3, out); o.detune.value = c; vib.connect(o.frequency); });
   }
   // rhythm guitar: all notes through one amp, so a power chord distorts as one sound
-  function powerI(notes, t, d, v, bus) {
-    const out = drive(hold(t, 0.005, v, d, 0.12, bus), 2400);
+  function powerI(notes, t, d, v, bus, c = curve, cabinet = 2400) {
+    const out = drive(hold(t, 0.005, v, d, 0.12, bus), cabinet, c);
     notes.forEach(n => osc('sawtooth', hz(n), t, t + d + 0.2, out));
   }
   function organI(notes, t, d, v, bus) {
@@ -1194,33 +1195,53 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     D7: { bass: 50, pad: [57, 60, 66] },
   };
 
-  // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain) as a 12/8 rock ballad.
-  // Verse 1: celesta and organ, quiet hi-hat. Drum fill. Verse 2: lead guitar, power chords, full drums.
+  // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain), escalating in 12/8:
+  // bars 1-4 calm (celesta, organ), fill, rest of verse 1 classic rock, fill, verse 2 heavy metal.
   const SN_A = [[67, 1.5], [69, 0.5], [67, 1], [64, 3]], SN_B = [[69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1]];
   const SN_MEL = [SN_A, SN_A, [[74, 2], [74, 1], [71, 3]], [[72, 2], [72, 1], [67, 3]], SN_B, SN_A, SN_B, SN_A,
     [[74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1]], [[72, 3], [76, 3]],
     [[72, 1.5], [67, 0.5], [64, 1], [67, 1.5], [65, 0.5], [62, 1]], [[60, 6]]];   // [MIDI note, eighths]
   const SN_CH = [['C'], ['C'], ['G'], ['C'], ['F'], ['C'], ['F'], ['C'], ['G7'], ['C'], ['C', 'G7'], ['C']];
+  const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
+  const thirdBelow = n => {   // diatonic third below in C major; the melody has no accidentals
+    const o = Math.floor(n / 12), j = C_MAJOR.indexOf(n % 12) - 2;
+    return j < 0 ? (o - 1) * 12 + C_MAJOR[j + 7] : o * 12 + C_MAJOR[j];
+  };
+  console.assert(thirdBelow(64) === 60 && thirdBelow(60) === 57 && thirdBelow(62) === 59, 'thirdBelow');
   const SN_E = 0.33, SN_LEN = 144;   // seconds per eighth, eighths per loop (two verses)
   const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s) or volume, length]
     const ev = [];
     for (let v = 0; v < 2; v++) SN_MEL.forEach((bar, b) => {
-      const p0 = v * 72 + b * 6, part = 6 / SN_CH[b].length;
+      const p0 = v * 72 + b * 6, part = 6 / SN_CH[b].length, m = v ? 'metal' : b < 4 ? 'calm' : 'rock';
       let p = p0;
-      bar.forEach(([n, l]) => { ev.push([p, v ? 'lead' : 'bell', v ? n : n + 12, l]); p += l; });
-      SN_CH[b].forEach((name, k) => {
-        const c = CHORDS[name], pc = p0 + k * part;
-        ev.push([pc, 'organ', c.pad, part]);
-        if (!v) { ev.push([pc, 'bass', c.bass, part]); return; }
-        ev.push([pc, 'power', c.bass, part]);
-        for (let i = 0; i < part; i += 3) ev.push([pc + i, 'bass', c.bass, 3]);
+      bar.forEach(([n, l]) => {
+        if (m === 'calm') ev.push([p, 'bell', n + 12, l]);
+        else ev.push([p, m === 'metal' ? 'mlead' : 'lead', n, l]);
+        if (m === 'metal') ev.push([p, 'harmony', thirdBelow(n), l]);   // twin-guitar harmony
+        p += l;
       });
-      if (v) {
+      SN_CH[b].forEach((name, k) => {
+        const c = CHORDS[name], pc = p0 + k * part, r = c.bass >= 48 ? c.bass - 12 : c.bass;
+        if (m !== 'metal') ev.push([pc, 'organ', c.pad, part]);
+        if (m === 'calm') ev.push([pc, 'bass', c.bass, part]);
+        else if (m === 'rock') {
+          ev.push([pc, 'power', c.bass, part]);
+          for (let i = 0; i < part; i += 3) ev.push([pc + i, 'bass', c.bass, 3]);
+        } else for (let i = 0; i < part; i++) ev.push([pc + i, i % 3 ? 'chug' : 'mpower', r, 1], [pc + i, 'bass', r, 1]);   // low, palm-muted eighths
+      });
+      if (m === 'calm') ev.push([p0, 'hat', 0.04], [p0 + 3, 'hat', 0.04]);
+      else if (m === 'rock') {
         ev.push([p0, 'kick'], [p0 + 3, 'snare', 0.22], [p0 + 5, 'kick']);
         for (let i = 0; i < 6; i++) ev.push([p0 + i, 'hat', i % 3 ? 0.03 : 0.06]);
-      } else ev.push([p0, 'hat', 0.04], [p0 + 3, 'hat', 0.04]);
+      } else {
+        for (let i = 0; i < 12; i++) ev.push([p0 + i / 2, 'dkick']);   // double bass drum on sixteenths
+        ev.push([p0 + 3, 'snare', 0.26]);
+        for (let i = 0; i < 6; i++) ev.push([p0 + i, 'hat', 0.04]);
+        if (b % 2 === 0) ev.push([p0, 'crash']);
+      }
     });
-    ev.push([69, 'snare', 0.12], [70, 'snare', 0.16], [71, 'snare', 0.22], [72, 'crash']);
+    ev.push([21, 'snare', 0.12], [22, 'snare', 0.16], [23, 'snare', 0.22], [24, 'crash']);   // fill into rock
+    for (let i = 0; i < 6; i++) ev.push([69 + i / 2, 'snare', 0.1 + i * 0.03]);                   // faster fill into metal
     return ev.sort((a, b) => a[0] - b[0]);
   })();
   const SN_PLAY = {
@@ -1233,6 +1254,11 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     snare: (v, d, t) => snare(t, v, musicBus),
     hat: (v, d, t) => hat(t, v, musicBus),
     crash: (n, d, t) => crash(t, 0.12, musicBus),
+    mlead: (n, d, t) => leadI(n, t, d, 0.05, musicBus, metalCurve),
+    harmony: (n, d, t) => leadI(n, t, d, 0.03, musicBus, metalCurve),
+    mpower: (n, d, t) => powerI([n, n + 7, n + 12], t, d * 0.9, 0.04, musicBus, metalCurve, 2000),
+    chug: (n, d, t) => powerI([n, n + 7], t, 0.1, 0.035, musicBus, metalCurve, 1200),
+    dkick: (n, d, t) => kick(t, 0.3, musicBus),
   };
   function scheduleMusic() {
     for (;;) {
