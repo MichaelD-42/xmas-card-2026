@@ -38,7 +38,7 @@ body {
 .sheet {
   max-width: 1500px;
   margin: 0 auto;
-  padding-block: 2.5rem;
+  padding-block: 1rem 2.5rem;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: grid;
@@ -46,9 +46,9 @@ body {
   gap: 2.5rem;
   align-items: start;
 }
-.notes { display: flex; flex-direction: column; gap: 1rem; }
+.notes { display: flex; flex-direction: column; gap: 0.85rem; }
 .lang { display: flex; gap: 0; align-self: flex-start; }
-.lang button { padding: 0.3rem 0.8rem; font-size: 0.9rem; border-radius: 0; }
+.lang button { padding: 0 0.8rem; font-size: 0.9rem; border-radius: 0; }
 .lang button:first-child { border-radius: 3px 0 0 3px; }
 .lang button:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
 .lang button[aria-pressed="true"] { background: var(--line); color: var(--paper-deep); }
@@ -65,8 +65,8 @@ h1 {
   margin: 0;
   font-family: var(--font-draw);
   font-weight: 600;
-  font-size: clamp(2.8rem, 5vw, 4.2rem);
-  line-height: 0.98;
+  font-size: clamp(2.1rem, 3.6vw, 3.1rem);
+  line-height: 1;
   letter-spacing: 0.01em;
   text-transform: uppercase;
   text-wrap: balance;
@@ -87,7 +87,14 @@ h1 {
 }
 .spec dt { color: var(--line-dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; padding-top: 0.15rem; }
 .spec dd { margin: 0; font-variant-numeric: tabular-nums; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }   /* language and controls, in view at load */
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.topbar button { height: 2.5rem; box-sizing: border-box; display: inline-grid; place-items: center; }   /* one height for text and icon buttons */
+.controls button { width: 2.5rem; padding: 0; }
+.icon { width: 22px; height: 22px; display: block; }
+button.power[aria-pressed="true"] { background: var(--led); color: var(--paper-deep); }
+button.music[aria-pressed="true"] .icon-volume-x, button.music[aria-pressed="false"] .icon-volume-2 { display: none; }
+.more-below .icon { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; }
 .tip { font-size: 0.88rem; color: var(--line-dim); }
 button {
   font-family: var(--font-draw);
@@ -241,6 +248,29 @@ svg text.year-flash { fill: var(--led); }
   z-index: 20;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+.more-below {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 19;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 0.55rem 1rem;
+  background: var(--paper-deep);
+  color: var(--line);
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  font-family: var(--font-draw);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.more-below:hover, .more-below:focus-visible { background: var(--line); color: var(--paper-deep); }
+.more-below .arrow { display: inline-block; animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+body.more-open #toast { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .credit { margin: 0; font-size: 0.8rem; color: var(--line-dim); }
 button.music[aria-pressed="true"] { background: var(--line); color: var(--paper-deep); }
 .burst { transform-box: fill-box; transform-origin: center; animation: burst 1.4s cubic-bezier(0.1, 0.8, 0.3, 1) forwards; }
@@ -325,7 +355,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   .sheet { grid-template-columns: 1fr; gap: 1.75rem; padding-block: 1.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .led.on, .present.rattle, .hint-ring, .bauble.swing, .led.party, .burst, .cert-card { animation: none !important; }
+  .led.on, .present.rattle, .hint-ring, .bauble.swing, .led.party, .burst, .cert-card, .more-below .arrow { animation: none !important; }
   .lid, .contents { transition: none; }
 }
 </style>
@@ -334,16 +364,26 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
 
 <div class="sheet">
   <section class="notes">
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    <div class="topbar">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="de" aria-pressed="false">DE</button>
+        <button type="button" data-lang="ro" aria-pressed="false">RO</button>
+        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      </div>
+      <!-- Icons: Lucide (https://lucide.dev), ISC License, Copyright (c) 2026 Lucide Icons and Contributors.
+           Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee
+           is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. -->
+      <div class="controls">
+        <button id="power" class="power" type="button" aria-pressed="false" aria-label="Power on" title="Power on"><svg class="icon icon-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></button>
+        <button id="redraw" type="button" aria-label="Redraw" title="Redraw"><svg class="icon icon-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+        <button id="music" class="music" type="button" aria-pressed="true" aria-label="Music: on" title="Music: on"><svg class="icon icon-volume-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg><svg class="icon icon-volume-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg></button>
+      </div>
     </div>
     <p class="label" id="label">Drawing note, rev. D</p>
-    <h1 id="h1">Merry Christmas</h1>
+    <h1 id="h1">Merry Christmas and a Happy New Year</h1>
     <p class="dear" id="dear" hidden></p>
-    <p id="p1">Project 2026 is complete. Thank you for every review, every late fix and every good laugh along the way.</p>
-    <p id="p2">Now it is time to power down, recharge and spend the holidays with the people you love.</p>
-    <p class="sign"><span id="signLead">See you in 2027,</span><br><strong>Michael</strong></p>
+    <p class="sign"><span id="signLead">See you in 2027,</span> <strong>Michael</strong></p>
     <section class="tests" aria-labelledby="testTitle">
       <div class="tests-head"><strong id="testTitle">Test procedure</strong><span id="testCount">0 / 7 passed</span></div>
       <p class="tests-hint" id="testHint">Click the gold rings on the drawing. Click a step to see where it is.</p>
@@ -354,13 +394,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       <dt id="tolLbl">Tolerance</dt><dd id="tolVal">± 0 cookies</dd>
       <dt id="statusLbl">Status</dt><dd id="status">In review</dd>
     </dl>
-    <div class="controls">
-      <button id="power" class="power" type="button">Power on</button>
-      <button id="redraw" type="button">Redraw</button>
-      <button id="music" class="music" type="button" aria-pressed="false">♪ Music: off</button>
-    </div>
     <p class="credit" id="credit"></p>
     <div id="toast" role="status" aria-live="polite"></div>
+    <button type="button" id="moreBelow" class="more-below" hidden><span id="moreText"></span> <span class="arrow"><svg class="icon icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></button>
     <div id="cert" hidden>
       <div class="cert-card" role="dialog" aria-modal="true" aria-labelledby="certTitle">
         <p class="cert-sub" id="certSub"></p>
@@ -473,9 +509,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       label: 'Drawing note, rev. D',
       labelFor: n => `Drawing note for ${n}, rev. D`,
       dear: n => `Dear ${n},`,
-      h1: 'Merry Christmas',
-      p1: 'Project 2026 is complete. Thank you for every review, every late fix and every good laugh along the way.',
-      p2: 'Now it is time to power down, recharge and spend the holidays with the people you love.',
+      h1: 'Merry Christmas and a Happy New Year',
       signLead: 'See you in 2027,',
       relLbl: 'Release', tolLbl: 'Tolerance', tolVal: '± 0 cookies', statusLbl: 'Status',
       inReview: 'In review', approved: 'Approved for holidays',
@@ -496,8 +530,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       ecr: 'ECR-1224 submitted: "More cookies". Expected processing: after the holidays.',
       year: 'Preview: rev. E, 2027. Same team, new tree.',
       allPassed: 'All 7 tests passed. KI-01 closed: the star is straight now. Merry Christmas!',
-      musicOff: '♪ Music: off', musicOn: '♪ Music: on',
-      credit: 'Music: "Silent Night" (Franz Xaver Gruber, 1818) and "Jingle Bells" (James Lord Pierpont, 1857), both public domain, arranged as classic rock for this card and played live by your browser.',
+      musicOff: 'Music: off', musicOn: 'Music: on',
+      moreBelow: 'More below: known issues and FMEA',
+      credit: 'Music: "Silent Night" (Franz Xaver Gruber, 1818) and "Jingle Bells" (James Lord Pierpont, 1857), both public domain, arranged for this card. Instruments: Musyng Kite soundfont (CC BY-SA 3.0, via midi-js-soundfonts) and Casio RZ-1 drum samples (public domain), played by smplr (MIT).',
       cert: {
         sub: 'Holiday release XM-2026-1224, rev. D',
         title: 'Certificate of conformity',
@@ -542,8 +577,8 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       fmea: [
         ['Cookie supply runs out', 'Team morale drops', 'Visitors from other departments', 8, 9, 2, 'Hide a second tin'],
         ['Needles drop', 'Vacuum cleaner overload', 'Not watered since 20 Dec', 4, 7, 3, 'Name a watering owner'],
-        ['LED chain fails', 'One out, all out', 'Series circuit (by design)', 6, 5, 9, 'Check every bulb. Again.'],
-        ['Out-of-office not set', 'Mails on 27 Dec', 'Holiday mood', 7, 6, 4, 'Set it today'],
+        ['LED chain fails', 'One out, all out', 'Series circuit (by design)', 6, 3, 9, 'Check every bulb. Again.'],
+        ['Out-of-office not set', 'Mails on 27 Dec', 'Holiday mood', 7, 7, 5, 'Set it today'],
         ['Secret Santa duplicate', 'Two people give socks', 'No coordination', 3, 8, 10, 'None. Socks always fit.'],
       ],
       fmeaCap: 'S = severity, O = occurrence, D = detection, RPN = S × O × D. Rows sorted by RPN; above 200 needs action before 24 Dec.',
@@ -553,9 +588,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       label: 'Zeichnungshinweis, Index D',
       labelFor: n => `Zeichnungshinweis für ${n}, Index D`,
       dear: n => `Hallo ${n},`,
-      h1: 'Frohe Weihnachten',
-      p1: 'Projekt 2026 ist abgeschlossen. Danke für jedes Review, jeden späten Fix und jedes gute Lachen unterwegs.',
-      p2: 'Jetzt heißt es: abschalten, Akku laden und die Feiertage mit den Menschen verbringen, die dir wichtig sind.',
+      h1: 'Frohe Weihnachten und ein gutes neues Jahr',
       signLead: 'Bis 2027,',
       relLbl: 'Freigabe', tolLbl: 'Toleranz', tolVal: '± 0 Plätzchen', statusLbl: 'Status',
       inReview: 'In Prüfung', approved: 'Freigegeben für die Feiertage',
@@ -576,8 +609,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       ecr: 'ÄA-1224 eingereicht: „Mehr Plätzchen“. Bearbeitung: nach den Feiertagen.',
       year: 'Vorschau: Index E, 2027. Gleiches Team, neuer Baum.',
       allPassed: 'Alle 7 Tests bestanden. KI-01 geschlossen: Der Stern steht jetzt gerade. Frohe Weihnachten!',
-      musicOff: '♪ Musik: aus', musicOn: '♪ Musik: an',
-      credit: 'Musik: „Stille Nacht“ (Franz Xaver Gruber, 1818) und „Jingle Bells“ (James Lord Pierpont, 1857), beide gemeinfrei, als Classic-Rock-Version für diese Karte arrangiert und live im Browser erzeugt.',
+      musicOff: 'Musik: aus', musicOn: 'Musik: an',
+      moreBelow: 'Weiter unten: bekannte Fehler und FMEA',
+      credit: 'Musik: „Stille Nacht“ (Franz Xaver Gruber, 1818) und „Jingle Bells“ (James Lord Pierpont, 1857), beide gemeinfrei, für diese Karte arrangiert. Instrumente: Soundfont Musyng Kite (CC BY-SA 3.0, über midi-js-soundfonts) und Casio-RZ-1-Drums (gemeinfrei), abgespielt mit smplr (MIT).',
       cert: {
         sub: 'Feiertagsfreigabe XM-2026-1224, Index D',
         title: 'Konformitätsbescheinigung',
@@ -622,12 +656,170 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       fmea: [
         ['Plätzchenvorrat leer', 'Teammoral sinkt', 'Besuch aus Nachbarabteilungen', 8, 9, 2, 'Zweite Dose verstecken'],
         ['Nadeln fallen ab', 'Staubsauger überlastet', 'Seit 20.12. nicht gegossen', 4, 7, 3, 'Gießverantwortlichen benennen'],
-        ['LED-Kette fällt aus', 'Eine aus, alle aus', 'Reihenschaltung (by design)', 6, 5, 9, 'Jede Birne prüfen. Nochmal.'],
-        ['Abwesenheitsnotiz fehlt', 'Mails am 27.12.', 'Feiertagsstimmung', 7, 6, 4, 'Heute einstellen'],
+        ['LED-Kette fällt aus', 'Eine aus, alle aus', 'Reihenschaltung (by design)', 6, 3, 9, 'Jede Birne prüfen. Nochmal.'],
+        ['Abwesenheitsnotiz fehlt', 'Mails am 27.12.', 'Feiertagsstimmung', 7, 7, 5, 'Heute einstellen'],
         ['Wichtel-Duplikat', 'Zwei Personen schenken Socken', 'Keine Abstimmung', 3, 8, 10, 'Keine. Socken passen immer.'],
       ],
       fmeaCap: 'B = Bedeutung, A = Auftreten, E = Entdeckung, RPZ = B × A × E. Sortiert nach RPZ; über 200 braucht eine Maßnahme vor dem 24.12.',
       ariaDrawing: 'Technische Zeichnung eines Weihnachtsbaums mit Maßen, Stückliste, Änderungstabelle, Schriftfeld und einer Einzelheit eines Geschenks.',
+    },
+    fr: {
+      label: 'Note de dessin, indice D',
+      labelFor: n => `Note de dessin pour ${n}, indice D`,
+      dear: n => `Bonjour ${n},`,
+      h1: 'Joyeux Noël et bonne année',
+      signLead: 'À bientôt en 2027,',
+      relLbl: 'Validation', tolLbl: 'Tolérance', tolVal: '± 0 biscuit', statusLbl: 'Statut',
+      inReview: 'En revue', approved: 'Validé pour les fêtes',
+      release: (y, d) => d > 1 ? `24/12/${y}, dans ${d} jours` : d === 1 ? `24/12/${y}, demain` : d === 0 ? 'Aujourd’hui. Joyeux Noël !' : `24/12/${y}, validé`,
+      powerOn: 'Allumer', powerOff: 'Éteindre', redraw: 'Redessiner',
+      testTitle: 'Procédure de test',
+      testHint: 'Clique sur les anneaux dorés du dessin. Clique sur une étape pour voir où elle se trouve.',
+      passed: (n, t) => `${n} / ${t} réussis`,
+      tests: ['Ouvre un cadeau', 'Lis la spécification d’une pièce (cercle numéroté)', 'Fais sonner une boule', 'Recalibre l’étoile', 'Trouve et remplace la LED défectueuse', 'Soumets une demande de modification (tableau des révisions)', 'Jette un œil à l’année prochaine (cote 2026)'],
+      hintStart: 'Astuce : les anneaux dorés qui pulsent montrent ce que tu peux cliquer.',
+      ding: 'Ding ! Résonance conforme à la spécification.',
+      starStart: 'Calibrage de l’étoile …',
+      starEnd: 'Calibrage terminé. Inclinaison revenue à 2°. Voir KI-01.',
+      needPower: 'Allume d’abord le courant.',
+      ledFault: 'Circuit ouvert ! Une LED est en panne, donc toute la guirlande est éteinte. Trouve celle avec l’anneau rouge en pointillés et clique dessus.',
+      ledOk: n => `LED ${n} : 3,0 V, OK. Continue à chercher.`,
+      ledFixed: s => `LED remplacée. Guirlande rallumée. Temps de réparation : ${s.toFixed(1).replace('.', ',')} s.`,
+      ecr: 'DM-1224 soumise : « Plus de biscuits ». Traitement prévu : après les fêtes.',
+      year: 'Aperçu : indice E, 2027. Même équipe, nouveau sapin.',
+      allPassed: 'Les 7 tests sont réussis. KI-01 clos : l’étoile est droite maintenant. Joyeux Noël !',
+      musicOff: 'Musique : coupée', musicOn: 'Musique : activée',
+      moreBelow: 'Plus bas : anomalies connues et AMDEC',
+      credit: 'Musique : « Douce nuit » (Franz Xaver Gruber, 1818) et « Jingle Bells » (James Lord Pierpont, 1857), tous deux dans le domaine public, arrangés pour cette carte. Instruments : soundfont Musyng Kite (CC BY-SA 3.0, via midi-js-soundfonts) et batterie Casio RZ-1 (domaine public), joués avec smplr (MIT).',
+      cert: {
+        sub: 'Validation des fêtes XM-2026-1224, indice D',
+        title: 'Certificat de conformité',
+        body: n => n ? `Nous certifions que ${n} a réussi les 7 tests de la procédure de test des fêtes.` : 'Nous certifions que tu as réussi les 7 tests de la procédure de test des fêtes.',
+        testerL: 'Testeur', tester: 'Toi',
+        testsL: 'Tests', tests: '7 / 7 réussis',
+        timeL: 'Durée du test', dateL: 'Date', locale: 'fr-FR',
+        resultL: 'Résultat', result: 'Validé pour les fêtes',
+        stamp: 'VALIDÉ PAR LE PÈRE NOËL',
+        close: 'Fermer', replay: 'Rejouer la mélodie',
+      },
+      supplyAria: 'Alimentation : allumer ou éteindre',
+      parts: {
+        1: ['Étoile', 'Étoile, plaquée or. À monter en dernier, tout en haut. Couple de serrage : serré à la main, plus un vœu.'],
+        2: ['Boule', 'Boule, verre soufflé. Manipuler avec précaution. Tenir hors de portée des chats.'],
+        3: ['LED', `LED, blanc chaud, 24 V. ${LED_COUNT} pièces sur une guirlande : si une tombe en panne, toute l’équipe aide à la chercher.`],
+        4: ['Cadeau', 'Cadeau, contenu confidentiel. Clique sur un cadeau pour la vue éclatée.'],
+        5: ['Sapin', 'Sapin, Abies nordmanniana. Perd peu d’aiguilles. Arroser chaque jour.'],
+      },
+      defaultNote: 'NOTE : cotes non à l’échelle. Pointe un cercle numéroté ou une ligne de la nomenclature pour les détails.',
+      itemWord: 'REP.',
+      bomHead: ['REP.', 'QTÉ', 'DÉSIGNATION'],
+      bom: ['Étoile, plaquée or', 'Boule, verre soufflé', 'LED, blanc chaud, 24 V', 'Cadeau, contenu confidentiel', 'Sapin, Abies nordmanniana'],
+      bomLabel: 'NOMENCLATURE',
+      gifts: ['Congés, 2 semaines', 'Bons vœux, qté ∞', 'Biscuits, assortis', 'Merci, en vrac', 'Sommeil, illimité'],
+      openGift: i => `Ouvrir le cadeau ${i}`, closeGift: (i, g) => `Fermer le cadeau ${i} : ${g}`,
+      revHead: ['IND.', 'DATE', 'MODIFICATION'],
+      revs: ['Concept initial', 'Lumières en plus (demande)', 'Guirlandes retirées (KO)', 'Validé pour les fêtes'],
+      supply: 'ALIMENTATION',
+      detail: 'DÉTAIL A  (2 : 1)', detailNote: 'Ruban : double, nœud fait main',
+      tb: { title: 'TITRE', name: 'SAPIN DE NOËL, ENS.', dwg: 'N° DE PLAN', scale: 'ÉCHELLE', scaleVal: 'S. É.', rev: 'IND.', drawn: 'DESSINÉ', date: 'DATE', sheet: 'FOLIO' },
+      stamp1: 'VALIDÉ', stamp2: 'POUR LES FÊTES · 2026',
+      kiTitle: 'Anomalies connues',
+      issues: [
+        ['KI-01', 'L’étoile penche de 2° vers la gauche. Jugé charmant. Ne sera pas corrigé.'],
+        ['KI-02', 'Le cadeau 3 fait du bruit. Cause inconnue. Ouverture interdite avant le 24/12.'],
+        ['KI-03', 'La neige ne respecte pas la norme de dessin. Fonctionne comme prévu.'],
+        ['KI-04', 'La demande de guirlandes de l’indice C est toujours dans le backlog. Priorité : basse.'],
+      ],
+      fmeaTitle: 'AMDEC, période des fêtes',
+      fmeaHead: ['Mode de défaillance', 'Effet', 'Cause', 'G', 'O', 'D', 'IPR', 'Action'],
+      fmea: [
+        ['Plus de biscuits', 'Le moral baisse', 'Visites d’autres services', 8, 9, 2, 'Cacher une deuxième boîte'],
+        ['Les aiguilles tombent', 'Aspirateur surchargé', 'Pas arrosé depuis le 20/12', 4, 7, 3, 'Nommer un responsable arrosage'],
+        ['Guirlande LED en panne', 'Une éteinte, toutes éteintes', 'Circuit en série (by design)', 6, 3, 9, 'Vérifier chaque ampoule. Encore.'],
+        ['Message d’absence oublié', 'Mails le 27/12', 'Esprit des fêtes', 7, 7, 5, 'Le régler aujourd’hui'],
+        ['Doublon au Père Noël secret', 'Deux personnes offrent des chaussettes', 'Aucune coordination', 3, 8, 10, 'Aucune. Les chaussettes vont toujours.'],
+      ],
+      fmeaCap: 'G = gravité, O = occurrence, D = détection, IPR = G × O × D. Lignes triées par IPR ; au-dessus de 200, action requise avant le 24/12.',
+      ariaDrawing: 'Dessin technique d’un sapin de Noël avec cotes, nomenclature, tableau des révisions, cartouche et vue de détail d’un cadeau.',
+    },
+    ro: {
+      label: 'Notă de desen, rev. D',
+      labelFor: n => `Notă de desen pentru ${n}, rev. D`,
+      dear: n => `Dragă ${n},`,
+      h1: 'Crăciun fericit și La mulți ani',
+      signLead: 'Ne vedem în 2027,',
+      relLbl: 'Lansare', tolLbl: 'Toleranță', tolVal: '± 0 fursecuri', statusLbl: 'Stare',
+      inReview: 'În analiză', approved: 'Aprobat pentru sărbători',
+      release: (y, d) => d > 1 ? `24.12.${y}, peste ${d} zile` : d === 1 ? `24.12.${y}, mâine` : d === 0 ? 'Astăzi. Crăciun fericit!' : `24.12.${y}, lansat`,
+      powerOn: 'Pornește', powerOff: 'Oprește', redraw: 'Redesenează',
+      testTitle: 'Procedură de test',
+      testHint: 'Dă clic pe inelele aurii din desen. Dă clic pe un pas ca să vezi unde se află.',
+      passed: (n, t) => `${n} / ${t} trecute`,
+      tests: ['Deschide un cadou', 'Citește specificația unei piese (cerc numerotat)', 'Fă un glob să sune', 'Recalibrează steaua', 'Găsește și înlocuiește LED-ul defect', 'Trimite o cerere de modificare (tabelul de revizii)', 'Aruncă o privire în anul următor (cota 2026)'],
+      hintStart: 'Sfat: inelele aurii care pulsează arată ce poți apăsa.',
+      ding: 'Ding! Rezonanță conformă cu specificația.',
+      starStart: 'Se calibrează steaua …',
+      starEnd: 'Calibrare încheiată. Înclinarea a revenit la 2°. Vezi KI-01.',
+      needPower: 'Pornește mai întâi curentul.',
+      ledFault: 'Circuit întrerupt! Un LED s-a defectat, așa că tot șirul e stins. Găsește-l pe cel cu inelul roșu punctat și dă clic pe el.',
+      ledOk: n => `LED ${n}: 3,0 V, în regulă. Caută mai departe.`,
+      ledFixed: s => `LED înlocuit. Șirul merge din nou. Timp de reparație: ${s.toFixed(1).replace('.', ',')} s.`,
+      ecr: 'CM-1224 trimisă: „Mai multe fursecuri”. Procesare estimată: după sărbători.',
+      year: 'Previzualizare: rev. E, 2027. Aceeași echipă, brad nou.',
+      allPassed: 'Toate cele 7 teste au trecut. KI-01 închis: steaua e dreaptă acum. Crăciun fericit!',
+      musicOff: 'Muzică: oprită', musicOn: 'Muzică: pornită',
+      moreBelow: 'Mai jos: probleme cunoscute și FMEA',
+      credit: 'Muzică: „Stille Nacht” (Franz Xaver Gruber, 1818) și „Jingle Bells” (James Lord Pierpont, 1857), ambele în domeniul public, aranjate pentru această felicitare. Instrumente: soundfont Musyng Kite (CC BY-SA 3.0, prin midi-js-soundfonts) și tobe Casio RZ-1 (domeniu public), redate cu smplr (MIT).',
+      cert: {
+        sub: 'Lansare de sărbători XM-2026-1224, rev. D',
+        title: 'Certificat de conformitate',
+        body: n => n ? `Prin prezenta se confirmă că ${n} a trecut toate cele 7 teste ale procedurii de test de sărbători.` : 'Prin prezenta se confirmă că ai trecut toate cele 7 teste ale procedurii de test de sărbători.',
+        testerL: 'Tester', tester: 'Tu',
+        testsL: 'Teste', tests: '7 / 7 trecute',
+        timeL: 'Durata testului', dateL: 'Data', locale: 'ro-RO',
+        resultL: 'Rezultat', result: 'Aprobat pentru sărbători',
+        stamp: 'APROBAT DE MOȘ CRĂCIUN',
+        close: 'Închide', replay: 'Redă melodia din nou',
+      },
+      supplyAria: 'Alimentare: pornește sau oprește',
+      parts: {
+        1: ['Stea', 'Stea, placată cu aur. Se montează ultima, chiar în vârf. Cuplu de strângere: strâns cu mâna, plus o dorință.'],
+        2: ['Glob', 'Glob, sticlă suflată. Manevrați cu grijă. A se ține departe de pisici.'],
+        3: ['LED', `LED, alb cald, 24 V. ${LED_COUNT} bucăți pe un singur șir: dacă unul se defectează, toată echipa ajută la căutare.`],
+        4: ['Cadou', 'Cadou, conținut confidențial. Dă clic pe un cadou pentru vederea explodată.'],
+        5: ['Brad', 'Brad, Abies nordmanniana. Pierde puține ace. Se udă zilnic.'],
+      },
+      defaultNote: 'NOTĂ: Cotele nu sunt la scară. Indică un cerc numerotat sau un rând din lista de piese pentru detalii.',
+      itemWord: 'POZ.',
+      bomHead: ['POZ.', 'BUC.', 'DENUMIRE'],
+      bom: ['Stea, placată cu aur', 'Glob, sticlă suflată', 'LED, alb cald, 24 V', 'Cadou, conținut confidențial', 'Brad, Abies nordmanniana'],
+      bomLabel: 'LISTĂ DE PIESE',
+      gifts: ['Concediu, 2 săpt.', 'Urări de bine, ∞', 'Fursecuri, asortate', 'Mulțumiri, vrac', 'Somn, nelimitat'],
+      openGift: i => `Deschide cadoul ${i}`, closeGift: (i, g) => `Închide cadoul ${i}: ${g}`,
+      revHead: ['REV.', 'DATA', 'DESCRIERE'],
+      revs: ['Concept inițial', 'Mai multe lumini, la cerere', 'Beteală scoasă (test picat)', 'Lansat pentru sărbători'],
+      supply: 'ALIMENTARE',
+      detail: 'DETALIU A  (2 : 1)', detailNote: 'Panglică: dublă, fundă legată de mână',
+      tb: { title: 'DENUMIRE', name: 'BRAD DE CRĂCIUN, ANS.', dwg: 'NR. DESEN', scale: 'SCARĂ', scaleVal: 'F. SC.', rev: 'REV.', drawn: 'DESENAT', date: 'DATA', sheet: 'FOAIA' },
+      stamp1: 'APROBAT', stamp2: 'PENTRU SĂRBĂTORI · 2026',
+      kiTitle: 'Probleme cunoscute',
+      issues: [
+        ['KI-01', 'Steaua e înclinată cu 2° spre stânga. Considerat fermecător. Nu se repară.'],
+        ['KI-02', 'Cadoul 3 zornăie. Cauză necunoscută. Deschiderea înainte de 24.12. nu este permisă.'],
+        ['KI-03', 'Ninsoarea nu respectă standardul de desen. Funcționează conform intenției.'],
+        ['KI-04', 'Cererea de beteală din rev. C e încă în backlog. Prioritate: scăzută.'],
+      ],
+      fmeaTitle: 'FMEA, sezonul sărbătorilor',
+      fmeaHead: ['Mod de defectare', 'Efect', 'Cauză', 'S', 'A', 'D', 'RPN', 'Măsură'],
+      fmea: [
+        ['Se termină fursecurile', 'Moralul echipei scade', 'Vizite din alte departamente', 8, 9, 2, 'Ascunde o a doua cutie'],
+        ['Cad acele', 'Aspirator suprasolicitat', 'Neudat din 20.12.', 4, 7, 3, 'Numește un responsabil de udat'],
+        ['Șirul de LED-uri cade', 'Unul stins, toate stinse', 'Circuit în serie (by design)', 6, 3, 9, 'Verifică fiecare bec. Din nou.'],
+        ['Mesaj de absență lipsă', 'Mailuri pe 27.12.', 'Spirit de sărbătoare', 7, 7, 5, 'Setează-l azi'],
+        ['Dublură la Secret Santa', 'Doi colegi dăruiesc șosete', 'Nicio coordonare', 3, 8, 10, 'Niciuna. Șosetele se potrivesc mereu.'],
+      ],
+      fmeaCap: 'S = severitate, A = apariție, D = detecție, RPN = S × A × D. Rânduri sortate după RPN; peste 200 necesită măsuri înainte de 24.12.',
+      ariaDrawing: 'Desen tehnic al unui brad de Crăciun cu cote, listă de piese, tabel de revizii, indicator și un detaliu al unui cadou.',
     },
   };
 
@@ -635,8 +827,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   let name = '';
   try { name = (params.get('to') || '').trim().slice(0, 40); } catch (e) { name = ''; }
   const hashLang = (params.get('lang') || '').toLowerCase();
-  let lang = hashLang === 'de' || hashLang === 'en' ? hashLang
-    : ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en');
+  // a lang= in the link wins; otherwise the first browser language the card speaks, else English
+  const browserLangs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map(l => String(l).slice(0, 2).toLowerCase());
+  let lang = STR[hashLang] ? hashLang : browserLangs.find(l => STR[l]) || 'en';
   let S = STR[lang];
 
   function el(tag, attrs, parent = art, step) {
@@ -936,16 +1129,18 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   function applyText() {
     document.documentElement.lang = lang;
     document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-    ['h1', 'p1', 'p2', 'signLead', 'relLbl', 'tolLbl', 'tolVal', 'statusLbl', 'kiTitle', 'fmeaTitle', 'fmeaCap', 'testHint'].forEach(k => { $(k).textContent = S[k]; });
+    ['h1', 'signLead', 'relLbl', 'tolLbl', 'tolVal', 'statusLbl', 'kiTitle', 'fmeaTitle', 'fmeaCap', 'testHint'].forEach(k => { $(k).textContent = S[k]; });
     renderTests();
     $('label').textContent = name ? S.labelFor(name) : S.label;
     const dear = $('dear');
     dear.hidden = !name;
     dear.textContent = name ? S.dear(name) : '';
     $('release').textContent = S.release(...daysToRelease());
-    $('redraw').textContent = S.redraw;
-    $('music').textContent = musicOn ? S.musicOn : S.musicOff;
+    name2($('redraw'), S.redraw);
+    name2($('music'), musicOn ? S.musicOn : S.musicOff);
+    name2($('power'), $('power').getAttribute('aria-pressed') === 'true' ? S.powerOff : S.powerOn);
     $('credit').textContent = S.credit;
+    $('moreText').textContent = S.moreBelow;
     $('stamp1').textContent = S.stamp1;
     $('stamp1').setAttribute('font-size', lang === 'de' ? '22' : '27');
     $('stamp1').setAttribute('letter-spacing', lang === 'de' ? '2' : '4');
@@ -1069,8 +1264,10 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     toastTimer = setTimeout(() => t.classList.remove('show'), ms);
   }
 
+  function name2(btn, text) { btn.setAttribute('aria-label', text); btn.title = text; }   // name of an icon-only button
+
   /* ---------- sound: everything is synthesized here, no audio files ---------- */
-  let actx = null, musicBus, fxBus, noise, curve, metalCurve, organWave, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
+  let actx = null, musicBus, fxBus, sampBus, noise, curve, metalCurve, organWave, musicOn = true, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDI note number to frequency
 
   function audio() {
@@ -1095,7 +1292,8 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         organWave = actx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.7, 0.45, 0.3, 0, 0.15]));
         musicBus = actx.createGain(); fxBus = actx.createGain();
         musicBus.gain.value = 0; fxBus.gain.value = 0.9;
-        [musicBus, fxBus].forEach(b => { b.connect(comp); b.connect(verb); });
+        sampBus = actx.createGain(); sampBus.gain.value = 0.7;   // recorded instruments, loop and finale alike
+        [musicBus, fxBus, sampBus].forEach(b => { b.connect(comp); b.connect(verb); });
       }
       if (actx.state === 'suspended') actx.resume();
       return actx;
@@ -1229,7 +1427,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     return j < 0 ? (o - 1) * 12 + C_MAJOR[j + 7] : o * 12 + C_MAJOR[j];
   };
   console.assert(thirdBelow(64) === 60 && thirdBelow(60) === 57 && thirdBelow(62) === 59, 'thirdBelow');
-  const SN_E = 0.33, SN_LEN = 222;   // three verses of 72 eighths plus a 6-eighth run back   // seconds per eighth, eighths per loop (two verses)
+  const SN_E = 0.33, SN_LEN = 222;   // seconds per eighth; eighths per loop: three verses of 72 plus a 6-eighth run back
   const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s) or volume, length]
     const ev = [];
     for (let v = 0; v < 3; v++) SN_MEL.forEach((bar, b) => {
@@ -1282,26 +1480,85 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     for (let i = 0; i < 12; i++) ev.push([141 + i / 4, 'snare', 0.08 + i * 0.02]);                // snare roll into the key change
     return ev.sort((a, b) => a[0] - b[0]);
   })();
+  // Recorded instruments: smplr (MIT) playing the MusyngKite soundfont (CC BY-SA 3.0) and Casio-RZ1 drums,
+  // all hosted next to this page in sounds/. They load on the first click; until they are ready,
+  // or if loading fails, the synthesized instruments above play instead.
+  let smp = null, smpLoading = null;
+  const SAMPLED = { glockenspiel: ['bell'], rock_organ: ['organ'], overdriven_guitar: ['lead', 'power'],
+    distortion_guitar: ['mlead', 'harmony', 'mpower', 'chug'], electric_bass_finger: ['bass'], choir_aahs: ['choir'] };
+  const VEL = { bell: 90, organ: 70, lead: 100, power: 85, mlead: 100, harmony: 75, mpower: 90, chug: 80, bass: 105, choir: 85 };   // MIDI velocity at v = 1
+  const DRUM_FILES = ['kick', 'snare', 'hihat-closed', 'crash'], DRUM = { kick: 'kick', snare: 'snare', hat: 'hihat-closed', crash: 'crash' };
+  function loadSamples() {
+    if (smpLoading || !audio()) return smpLoading;
+    smpLoading = import('./smplr.mjs').then(async ({ Soundfont, DrumMachine }) => {
+      const by = {}, all = [];
+      for (const [name, roles] of Object.entries(SAMPLED)) {
+        const inst = Soundfont(actx, { instrumentUrl: `sounds/musyngkite/${name}-mp3.js`, destination: sampBus });
+        all.push(inst);
+        roles.forEach(r => { by[r] = inst; });
+      }
+      const drums = DrumMachine(actx, { destination: sampBus, instrument: {
+        baseUrl: 'sounds/casio-rz1', name: 'Casio-RZ1', samples: DRUM_FILES, groupNames: DRUM_FILES,
+        nameToSampleName: Object.fromEntries(DRUM_FILES.map(s => [s, s])), sampleGroupVariations: {},
+      } });
+      all.push(drums);
+      await Promise.all(all.map(i => i.ready));
+      smp = { by, drums, all };
+    }).catch(e => { console.warn('Samples not loaded, using the synthesized sound:', e); });
+    return smpLoading;
+  }
+  function stopSamples() { if (smp) smp.all.forEach(i => i.stop()); }
+
+  // Plays one note or chord: the recorded instrument when loaded, else the synthesized one on `bus`.
+  // d is the musical length in seconds, v the level relative to the part's normal level.
+  function voice(role, n, t, d, v, bus) {
+    const notes = [].concat(n);
+    if (smp && smp.by[role]) {
+      const vel = Math.min(127, Math.round(VEL[role] * v)), len = role === 'chug' ? 0.12 : role === 'bell' ? d * 1.6 + 0.6 : d;
+      notes.forEach(x => smp.by[role].start({ note: x, time: t, duration: len, velocity: vel }));
+      return;
+    }
+    if (smp && DRUM[role]) { smp.drums.start({ note: DRUM[role], time: t, velocity: Math.min(127, Math.round(100 * v)) }); return; }
+    switch (role) {
+      case 'bell': bellI(notes[0], t, d * 1.6 + 0.6, 0.1 * v, bus); break;
+      case 'lead': leadI(notes[0], t, d, 0.05 * v, bus); break;
+      case 'mlead': leadI(notes[0], t, d, 0.05 * v, bus, metalCurve); break;
+      case 'harmony': leadI(notes[0], t, d, 0.03 * v, bus, metalCurve); break;
+      case 'power': powerI(notes, t, d, 0.03 * v, bus); break;
+      case 'mpower': powerI(notes, t, d * 0.9, 0.04 * v, bus, metalCurve, 2000); break;
+      case 'chug': powerI(notes, t, 0.1, 0.035 * v, bus, metalCurve, 1200); break;
+      case 'organ': organI(notes, t, d, 0.035 * v, bus); break;
+      case 'choir': choirI(notes, t, d, 0.12 * v, bus); break;
+      case 'bass': bassI(notes[0], t, d, 0.12 * v, bus); break;
+      case 'kick': kick(t, 0.45 * v, bus); break;
+      case 'snare': snare(t, 0.22 * v, bus); break;
+      case 'hat': hat(t, 0.05 * v, bus); break;
+      case 'crash': crash(t, 0.12 * v, bus); break;
+      default: throw new Error('unknown part: ' + role);
+    }
+  }
+
   const SN_PLAY = {
-    bell: (n, d, t) => bellI(n, t, d * 1.6 + 0.6, 0.1, musicBus),
-    lead: (n, d, t) => leadI(n, t, d, 0.05, musicBus),
-    organ: (n, d, t) => organI(n, t, d, 0.035, musicBus),
-    power: (n, d, t) => powerI([n, n + 7, n + 12], t, d, 0.03, musicBus),
-    bass: (n, d, t) => bassI(n, t, d, 0.12, musicBus),
-    kick: (n, d, t) => kick(t, 0.45, musicBus),
-    snare: (v, d, t) => snare(t, v, musicBus),
-    hat: (v, d, t) => hat(t, v, musicBus),
-    crash: (n, d, t) => crash(t, 0.12, musicBus),
-    mlead: (n, d, t) => leadI(n, t, d, 0.05, musicBus, metalCurve),
-    harmony: (n, d, t) => leadI(n, t, d, 0.03, musicBus, metalCurve),
-    mpower: (n, d, t) => powerI([n, n + 7, n + 12], t, d * 0.9, 0.04, musicBus, metalCurve, 2000),
-    chug: (n, d, t) => powerI([n, n + 7], t, 0.1, 0.035, musicBus, metalCurve, 1200),
-    dkick: (n, d, t) => kick(t, 0.3, musicBus),
-    choir: (n, d, t) => choirI(n, t, d, 0.12, musicBus),
-    sparkle: (n, d, t) => bellI(n, t, d + 0.6, 0.04, musicBus),
-    dive: (n, d, t) => diveI(n, t, d, 0.05, musicBus),
+    bell: (n, d, t) => voice('bell', n, t, d, 1, musicBus),
+    lead: (n, d, t) => voice('lead', n, t, d, 1, musicBus),
+    organ: (n, d, t) => voice('organ', n, t, d, 1, musicBus),
+    power: (n, d, t) => voice('power', [n, n + 7, n + 12], t, d, 1, musicBus),
+    bass: (n, d, t) => voice('bass', n, t, d, 1, musicBus),
+    kick: (n, d, t) => voice('kick', 0, t, d, 1, musicBus),
+    snare: (v, d, t) => voice('snare', 0, t, d, v / 0.22, musicBus),
+    hat: (v, d, t) => voice('hat', 0, t, d, v / 0.05, musicBus),
+    crash: (n, d, t) => voice('crash', 0, t, d, 1, musicBus),
+    mlead: (n, d, t) => voice('mlead', n, t, d, 1, musicBus),
+    harmony: (n, d, t) => voice('harmony', n, t, d, 1, musicBus),
+    mpower: (n, d, t) => voice('mpower', [n, n + 7, n + 12], t, d, 1, musicBus),
+    chug: (n, d, t) => voice('chug', [n, n + 7], t, d, 1, musicBus),
+    dkick: (n, d, t) => voice('kick', 0, t, d, 0.67, musicBus),
+    choir: (n, d, t) => voice('choir', n, t, d, 1, musicBus),
+    sparkle: (n, d, t) => voice('bell', n, t, d, 0.4, musicBus),
+    dive: (n, d, t) => diveI(n, t, d, 0.05, musicBus),   // a three-octave whammy dive only the synth can do
   };
   function scheduleMusic() {
+    if (actx.currentTime < jingleEnd) { loopT = actx.currentTime + 0.05; evIdx = 0; return; }   // wait for the finale, then start from the top
     for (;;) {
       const [p, k, n, l = 1] = SN[evIdx], t = loopT + p * SN_E;
       if (t > actx.currentTime + 0.4) break;
@@ -1309,21 +1566,25 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       if (++evIdx === SN.length) { evIdx = 0; loopT += SN_LEN * SN_E; }
     }
   }
+  // Starts or stops the background loop. While the finale plays, the loop waits (see scheduleMusic).
   function setMusic(on) {
     if (on && !audio()) return;
     musicOn = on;
-    $('music').textContent = on ? S.musicOn : S.musicOff;
+    name2($('music'), on ? S.musicOn : S.musicOff);
     $('music').setAttribute('aria-pressed', String(on));
+    runLoop(on);
+  }
+  function runLoop(on) {
     clearInterval(musicTimer);
     musicTimer = null;
     if (!actx) return;
-    musicBus.gain.setTargetAtTime(on ? (actx.currentTime < jingleEnd ? 0.12 : 0.6) : 0.0001, actx.currentTime, 0.15);
-    if (on) {
-      loopT = actx.currentTime + 0.05;
-      evIdx = 0;
-      scheduleMusic();
-      musicTimer = setInterval(scheduleMusic, 80);
-    }
+    musicBus.gain.setTargetAtTime(on ? 0.6 : 0.0001, actx.currentTime, 0.15);
+    if (!on) { if (actx.currentTime >= jingleEnd) stopSamples(); return; }
+    loadSamples();
+    loopT = actx.currentTime + 0.05;
+    evIdx = 0;
+    scheduleMusic();
+    musicTimer = setInterval(scheduleMusic, 80);
   }
 
   // Finale: "Jingle Bells" refrain (James Lord Pierpont, 1857, public domain) as a rock boogie. [MIDI note, beats]
@@ -1333,37 +1594,49 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     ...JA, [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4],
   ];
   const J_CH = ['C', 'C', 'C', 'C', 'F', 'C', 'D7', 'G7', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'];
-  function jingle() {
-    if (!audio() || actx.currentTime < jingleEnd) return;   // no overlapping replays
-    const q = 0.28, t0 = actx.currentTime + 0.1, B = fxBus;
-    let t = t0;
-    JINGLE.forEach(([n, b]) => {   // lead guitar, doubled an octave up by the celesta
-      leadI(n, t, b * q, 0.055, B);
-      bellI(n + 12, t, Math.max(0.5, b * q * 1.5), 0.035, B);
-      t += b * q;
+  const J_Q = 0.28;   // seconds per beat
+  const J_EV = (() => {   // sorted events: [time in s, part, note(s), length in s, level]
+    const ev = [];
+    let t = 0;
+    JINGLE.forEach(([n, b]) => {   // lead guitar, doubled an octave up by the bells
+      ev.push([t, 'lead', n, b * J_Q, 1.1], [t, 'bell', n + 12, Math.max(0.3, b * J_Q * 0.6), 0.35]);
+      t += b * J_Q;
     });
     J_CH.forEach((name, bar) => {
-      const c = CHORDS[name], r = c.bass, tb = t0 + bar * 4 * q;
-      if (bar === 0 || bar === 8) crash(tb, 0.12, B);
+      const c = CHORDS[name], r = c.bass, tb = bar * 4 * J_Q;
+      if (bar === 0 || bar === 8) ev.push([tb, 'crash', 0, 0, 1]);
       if (bar === J_CH.length - 1) {   // big ending: one held chord, crash, kick
-        powerI([r, r + 7, r + 12], tb, 2.6, 0.045, B);
-        organI(c.pad, tb, 2.6, 0.03, B);
-        bassI(r - 12, tb, 2.6, 0.14, B);
-        kick(tb, 0.5, B); crash(tb, 0.16, B);
+        ev.push([tb, 'power', [r, r + 7, r + 12], 2.6, 1.3], [tb, 'organ', c.pad, 2.6, 0.85], [tb, 'bass', r - 12, 2.6, 1.15], [tb, 'kick', 0, 0, 1.1], [tb, 'crash', 0, 0, 1.3]);
         return;
       }
       for (let k = 0; k < 4; k++) {
-        const tk = tb + k * q;
-        powerI([r, r + [7, 9, 10, 9][k]], tk, q * 0.8, 0.04, B);   // boogie riff: fifth, sixth, flat seventh, sixth
-        bassI(r + [0, 4, 7, 9][k], tk, q * 0.9, 0.13, B);           // walking bass: root, third, fifth, sixth
-        if (k % 2) { snare(tk, 0.2, B); organI(c.pad, tk, q * 0.5, 0.025, B); } else kick(tk, 0.45, B);
-        hat(tk, 0.05, B); hat(tk + q / 2, 0.03, B);
-        sleighI(tk, 0.06, B); sleighI(tk + q / 2, 0.035, B);
+        const tk = tb + k * J_Q;
+        ev.push([tk, 'power', [r, r + [7, 9, 10, 9][k]], J_Q * 0.8, 1.3]);   // boogie riff: fifth, sixth, flat seventh, sixth
+        ev.push([tk, 'bass', r + [0, 4, 7, 9][k], J_Q * 0.9, 1.1]);          // walking bass: root, third, fifth, sixth
+        if (k % 2) ev.push([tk, 'snare', 0, 0, 0.9], [tk, 'organ', c.pad, J_Q * 0.5, 0.7]);
+        else ev.push([tk, 'kick', 0, 0, 1]);
+        ev.push([tk, 'hat', 0, 0, 1], [tk + J_Q / 2, 'hat', 0, 0, 0.6], [tk, 'sleigh', 0, 0, 1], [tk + J_Q / 2, 'sleigh', 0, 0, 0.6]);
       }
     });
-    jingleEnd = t + 2.5;
-    if (musicOn) musicBus.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);   // duck the background under the tune
-    setTimeout(() => { if (musicOn) musicBus.gain.setTargetAtTime(0.6, actx.currentTime, 0.3); }, (jingleEnd - actx.currentTime) * 1000);
+    return ev.sort((a, b) => a[0] - b[0]);
+  })();
+  const J_LEN = J_EV.reduce((m, e) => Math.max(m, e[0] + e[3]), 0);
+  function jingle() {
+    if (!audio() || actx.currentTime < jingleEnd) return;   // no overlapping replays
+    stopSamples();   // ends the background notes still sounding; the loop itself waits for the finale
+    const t0 = actx.currentTime + 0.1;
+    let i = 0;
+    jingleEnd = t0 + J_LEN + 1.5;
+    // look-ahead scheduling: notes are created shortly before they sound, so the audio graph stays small
+    const feed = setInterval(() => {
+      while (i < J_EV.length && t0 + J_EV[i][0] < actx.currentTime + 0.4) {
+        const [t, role, n, d, v] = J_EV[i++];
+        if (t0 + t < actx.currentTime - 0.1) continue;   // skip notes missed while the tab was in the background
+        if (role === 'sleigh') sleighI(t0 + t, 0.06 * v, fxBus);   // sleigh bells stay synthesized
+        else voice(role, n, t0 + t, d, v, fxBus);
+      }
+      if (i >= J_EV.length) clearInterval(feed);
+    }, 80);
   }
 
   function ringBauble(g) {
@@ -1513,7 +1786,8 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   function setPower(on, animate) {
     clearFault();
     powered = on;
-    powerBtn.textContent = on ? S.powerOff : S.powerOn;
+    name2(powerBtn, on ? S.powerOff : S.powerOn);
+    powerBtn.setAttribute('aria-pressed', String(on));
     timers.forEach(clearTimeout);
     timers = [];
     parts.wires.forEach(w => w.classList.toggle('live', on));
@@ -1592,6 +1866,9 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   });
 
   $('music').addEventListener('click', () => setMusic(!musicOn));
+  // fetch the recorded instruments on the first interaction, so they are ready by the finale
+  // and resume the audio, which browsers keep silent until the first click or key press
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { audio(); loadSamples(); }, { once: true }));
   $('certClose').addEventListener('click', closeCert);
   $('certReplay').addEventListener('click', jingle);
   $('cert').addEventListener('click', e => { if (e.target === $('cert')) closeCert(); });
@@ -1603,6 +1880,19 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     showHints();
   } else {
     drawIn();
+  }
+  setMusic(true);   // music defaults to on; it becomes audible with the first interaction (browser autoplay rules)
+
+  // "more below" hint: shown while the known issues and FMEA are out of view, gone once they have been seen
+  if ('IntersectionObserver' in window) {
+    const more = $('moreBelow'), extras = document.querySelector('.extras');
+    const io = new IntersectionObserver(([e]) => {
+      more.hidden = e.isIntersecting;
+      document.body.classList.toggle('more-open', !e.isIntersecting);
+      if (e.isIntersecting) io.disconnect();
+    }, { rootMargin: '0px 0px -80px 0px' });   // counts as seen once 80 px of it are on screen
+    io.observe(extras);
+    more.addEventListener('click', () => extras.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
   }
 
   /* ---------- line-art snow ---------- */
