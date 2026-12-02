@@ -162,6 +162,81 @@ text.hl { fill: var(--led); }
 #stamp.still { opacity: 0.92; transform: rotate(-7deg); }
 #stamp rect { fill: none; stroke: var(--stamp); }
 #stamp text { fill: var(--stamp); }
+.tests {
+  border: 1.5px solid var(--led);
+  border-radius: 3px;
+  padding: 0.8rem 0.9rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: rgba(13, 48, 96, 0.6);
+}
+.tests-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-family: var(--font-draw); }
+.tests-head strong { font-weight: 600; font-size: 1.05rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--led); }
+.tests-head span { color: var(--line-dim); font-variant-numeric: tabular-nums; }
+.tests-hint { margin: 0; font-size: 0.85rem; color: var(--line-dim); }
+.tests ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.1rem; }
+.tests li button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.2rem 2.8rem 1fr;
+  gap: 0.35rem;
+  align-items: baseline;
+  padding: 0.2rem 0.3rem;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--line);
+}
+.tests li button:hover { background: rgba(230, 240, 255, 0.08); }
+.tests li button:focus-visible { outline: 2px solid var(--led); outline-offset: 1px; }
+.tests .box, .tests .id { font-family: var(--font-draw); color: var(--line-dim); }
+.tests li.done .box { color: var(--led); }
+.tests li.done .txt { color: var(--line-dim); text-decoration: line-through; text-decoration-color: rgba(255, 200, 87, 0.7); }
+.click { cursor: pointer; outline: none; }
+.click:focus-visible .hit { stroke: var(--led); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.hint-ring { fill: none; stroke: var(--led); stroke-width: 2; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+svg.hints-on .hint-ring { opacity: 1; animation: pulse 1.8s ease-out infinite; }
+svg.hints-on .hint-ring.flash { animation: pulse 0.6s ease-out 4; }
+.hint-ring.gone { display: none; }
+@keyframes pulse { 0% { transform: scale(0.6); opacity: 0.95; } 100% { transform: scale(1.7); opacity: 0; } }
+.bauble.swing { animation: swing 1.6s ease-out; }
+@keyframes swing {
+  0% { transform: rotate(0deg); } 15% { transform: rotate(14deg); } 35% { transform: rotate(-10deg); }
+  55% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } 100% { transform: rotate(0deg); }
+}
+.led.dead { stroke: var(--led-red); stroke-width: 2.2; stroke-dasharray: 2 2; }
+.led.party { animation: party 0.9s linear infinite; filter: url(#glow); }
+@keyframes party {
+  0%, 100% { fill: #ffc857; stroke: #ffc857; } 33% { fill: #ff6b6b; stroke: #ff6b6b; } 66% { fill: #8fd3ff; stroke: #8fd3ff; }
+}
+svg text.year-flash { fill: var(--led); }
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 12px);
+  width: max-content;
+  max-width: min(36rem, calc(100% - 32px));
+  padding: 0.7rem 1rem;
+  background: var(--paper-deep);
+  border: 1.5px solid var(--led);
+  border-radius: 3px;
+  color: var(--line);
+  font-family: var(--font-draw);
+  font-size: 1.1rem;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 20;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
 @keyframes stamp {
   from { opacity: 0; transform: rotate(-7deg) scale(1.8); }
   to { opacity: 0.92; transform: rotate(-7deg) scale(1); }
@@ -182,7 +257,7 @@ text.hl { fill: var(--led); }
   .sheet { grid-template-columns: 1fr; gap: 1.75rem; padding-block: 1.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .led.on, .present.rattle { animation: none; }
+  .led.on, .present.rattle, .hint-ring, .bauble.swing, .led.party { animation: none !important; }
   .lid, .contents { transition: none; }
 }
 </style>
@@ -201,6 +276,11 @@ text.hl { fill: var(--led); }
     <p id="p1">Project 2026 is complete. Thank you for every review, every late fix and every good laugh along the way.</p>
     <p id="p2">Now it is time to power down, recharge and spend the holidays with the people you love.</p>
     <p class="sign"><span id="signLead">See you in 2027,</span><br><strong>Michael</strong></p>
+    <section class="tests" aria-labelledby="testTitle">
+      <div class="tests-head"><strong id="testTitle">Test procedure</strong><span id="testCount">0 / 7 passed</span></div>
+      <p class="tests-hint" id="testHint">Click the gold rings on the drawing. Click a step to see where it is.</p>
+      <ul id="testList"></ul>
+    </section>
     <dl class="spec">
       <dt id="relLbl">Release</dt><dd id="release">2026-12-24</dd>
       <dt id="tolLbl">Tolerance</dt><dd id="tolVal">± 0 cookies</dd>
@@ -210,7 +290,7 @@ text.hl { fill: var(--led); }
       <button id="power" class="power" type="button">Power on</button>
       <button id="redraw" type="button">Redraw</button>
     </div>
-    <p class="tip" id="tip">Open the presents. Point at the numbered circles to read the specs.</p>
+    <div id="toast" role="status" aria-live="polite"></div>
   </section>
   <div class="right">
     <div class="drawing">
@@ -309,7 +389,22 @@ text.hl { fill: var(--led); }
       inReview: 'In review', approved: 'Approved for holidays',
       release: (y, d) => d > 1 ? `${y}-12-24, in ${d} days` : d === 1 ? `${y}-12-24, tomorrow` : d === 0 ? 'Today. Merry Christmas!' : `${y}-12-24, released`,
       powerOn: 'Power on', powerOff: 'Power off', redraw: 'Redraw',
-      tip: 'Open the presents. Point at the numbered circles to read the specs.',
+      testTitle: 'Test procedure',
+      testHint: 'Click the gold rings on the drawing. Click a step to see where it is.',
+      passed: (n, t) => `${n} / ${t} passed`,
+      tests: ['Open a present', 'Read a part spec (numbered circle)', 'Ring a bauble', 'Recalibrate the star', 'Find and replace the defective LED', 'Submit a change request (revision table)', 'Peek into next year (dimension 2026)'],
+      hintStart: 'Tip: the pulsing gold rings mark things you can click.',
+      ding: 'Ding! Resonance within spec.',
+      starStart: 'Calibrating star …',
+      starEnd: 'Calibration complete. Tilt returned to 2°. See KI-01.',
+      needPower: 'Switch the power on first.',
+      ledFault: 'Open circuit! One LED failed, so the whole chain is off. Find the one with the red dashed ring and click it.',
+      ledOk: n => `LED ${n}: 3.0 V, OK. Keep looking.`,
+      ledFixed: s => `LED replaced. Chain back on. Time to repair: ${s.toFixed(1)} s.`,
+      ecr: 'ECR-1224 submitted: "More cookies". Expected processing: after the holidays.',
+      year: 'Preview: rev. E, 2027. Same team, new tree.',
+      allPassed: 'All 7 tests passed. Holiday release approved. Merry Christmas!',
+      supplyAria: 'Power supply: switch on or off',
       parts: {
         1: ['Star', 'Star, gold-plated. Mount last, at the very top. Torque: hand-tight plus one wish.'],
         2: ['Bauble', 'Bauble, blown glass. Handle with care. Keep away from cats.'],
@@ -361,7 +456,22 @@ text.hl { fill: var(--led); }
       inReview: 'In Prüfung', approved: 'Freigegeben für die Feiertage',
       release: (y, d) => d > 1 ? `24.12.${y}, noch ${d} Tage` : d === 1 ? `24.12.${y}, morgen` : d === 0 ? 'Heute. Frohe Weihnachten!' : `24.12.${y}, freigegeben`,
       powerOn: 'Einschalten', powerOff: 'Ausschalten', redraw: 'Neu zeichnen',
-      tip: 'Öffne die Geschenke. Zeig auf die nummerierten Kreise, um die Spezifikation zu lesen.',
+      testTitle: 'Prüfablauf',
+      testHint: 'Klick auf die goldenen Ringe in der Zeichnung. Klick auf einen Schritt, um zu sehen, wo er ist.',
+      passed: (n, t) => `${n} / ${t} bestanden`,
+      tests: ['Öffne ein Geschenk', 'Lies eine Bauteilspezifikation (nummerierter Kreis)', 'Bring eine Kugel zum Klingen', 'Kalibriere den Stern', 'Finde und tausche die defekte LED', 'Stell einen Änderungsantrag (Änderungstabelle)', 'Wirf einen Blick ins nächste Jahr (Maß 2026)'],
+      hintStart: 'Tipp: Die pulsierenden goldenen Ringe zeigen, was du anklicken kannst.',
+      ding: 'Ding! Resonanz innerhalb der Spezifikation.',
+      starStart: 'Stern wird kalibriert …',
+      starEnd: 'Kalibrierung abgeschlossen. Neigung wieder bei 2°. Siehe KI-01.',
+      needPower: 'Schalte zuerst den Strom ein.',
+      ledFault: 'Unterbrechung! Eine LED ist ausgefallen, deshalb ist die ganze Kette aus. Finde die mit dem roten gestrichelten Ring und klick sie an.',
+      ledOk: n => `LED ${n}: 3,0 V, in Ordnung. Weitersuchen.`,
+      ledFixed: s => `LED getauscht. Kette läuft wieder. Reparaturzeit: ${s.toFixed(1).replace('.', ',')} s.`,
+      ecr: 'ÄA-1224 eingereicht: „Mehr Plätzchen“. Bearbeitung: nach den Feiertagen.',
+      year: 'Vorschau: Index E, 2027. Gleiches Team, neuer Baum.',
+      allPassed: 'Alle 7 Tests bestanden. Feiertagsfreigabe erteilt. Frohe Weihnachten!',
+      supplyAria: 'Netzteil: ein- oder ausschalten',
       parts: {
         1: ['Stern', 'Stern, vergoldet. Zuletzt montieren, ganz oben. Anzugsmoment: handfest plus ein Wunsch.'],
         2: ['Kugel', 'Christbaumkugel, mundgeblasen. Vorsichtig behandeln. Von Katzen fernhalten.'],
@@ -465,9 +575,19 @@ text.hl { fill: var(--led); }
       const r = (i % 2 ? 3.2 : 7.5) * U, a = -Math.PI / 2 + i * Math.PI / 5;
       sp += `${X(0) + Math.cos(a) * r},${Y(-104) + Math.sin(a) * r} `;
     }
-    tag(el('polygon', { points: sp.trim(), class: 'ink', transform: `rotate(-2 ${X(0)} ${Y(-104)})` }, art, 3), 1);
+    const starG = el('g', { class: 'click', role: 'button', tabindex: 0, 'aria-label': S.tests[3] });
+    el('circle', { cx: X(0), cy: Y(-104), r: 40, class: 'hit' }, starG);
+    const starEl = tag(el('polygon', { points: sp.trim(), class: 'ink', transform: `rotate(-2 ${X(0)} ${Y(-104)})` }, starG, 3), 1);
+    onActivate(starG, recalibrate);
 
-    BAUBLES.forEach(([x, y, r]) => tag(el('circle', { cx: X(x), cy: Y(y), r: r * U * 0.9, class: 'ink thin' }, art, 3), 2));
+    BAUBLES.forEach(([x, y, r]) => {
+      const g = el('g', { class: 'bauble click', role: 'button', tabindex: 0, 'aria-label': S.tests[2] });
+      g.style.transformBox = 'view-box';
+      g.style.transformOrigin = `${X(x)}px ${Y(y) - r * U * 0.9 - 10}px`;
+      el('circle', { cx: X(x), cy: Y(y), r: Math.max(13, r * U * 0.9 + 4), class: 'hit' }, g);
+      tag(el('circle', { cx: X(x), cy: Y(y), r: r * U * 0.9, class: 'ink thin' }, g, 3), 2);
+      onActivate(g, () => ringBauble(g));
+    });
 
     const wires = [];
     LEDS.forEach(row => {
@@ -484,12 +604,19 @@ text.hl { fill: var(--led); }
     el('rect', { x: supply.x - 34, y: supply.y - 20, width: 68, height: 40, class: 'ink thin' }, art, 4);
     text(supply.x, supply.y + 6, '24 V DC', 16, 4, { 'text-anchor': 'middle' });
     text(supply.x, supply.y + 40, S.supply, 12, 4, { 'text-anchor': 'middle', fill: '#9fb9dd', 'letter-spacing': '2' });
+    const sg = el('g', { class: 'click', role: 'button', tabindex: 0, 'aria-label': S.supplyAria });
+    el('rect', { x: supply.x - 38, y: supply.y - 24, width: 76, height: 70, class: 'hit' }, sg);
+    onActivate(sg, () => setPower(!powered, !reduce));
 
     const leds = [];
     LEDS.flat().forEach((p, i) => {
       const n = el('circle', { cx: X(p.x), cy: Y(p.y), r: 4.2, class: 'led' + (i % 5 === 2 ? ' red' : '') }, art, 4);
       n.style.animationDelay = `${(i * 0.37) % 2.4}s`;
       leds.push(tag(n, 3));
+    });
+    LEDS.flat().forEach((p, i) => {
+      const h = el('circle', { cx: X(p.x), cy: Y(p.y), r: 9, class: 'hit click', role: 'button', 'aria-label': `LED ${i + 1}` });
+      h.addEventListener('click', () => clickLed(i));
     });
 
     // presents: each one opens into an exploded view; present 3 rattles (see KI-02)
@@ -512,6 +639,7 @@ text.hl { fill: var(--led); }
         const open = !g.classList.contains('open');
         art.querySelectorAll('.present.open').forEach(o => o.classList.remove('open'));
         g.classList.toggle('open', open);
+        if (open) complete('present');
         g.setAttribute('aria-label', open ? S.closeGift(i + 1, S.gifts[i]) : S.openGift(i + 1));
       };
       g.addEventListener('click', toggle);
@@ -522,7 +650,10 @@ text.hl { fill: var(--led); }
     el('line', { x1: X(-9), y1: topY, x2: dimX - 8, y2: topY, class: 'ink dim fade' }, art, 5);
     el('line', { x1: X(-58), y1: GY, x2: dimX - 8, y2: GY, class: 'ink dim fade' }, art, 5);
     el('line', { x1: dimX, y1: topY, x2: dimX, y2: GY, class: 'ink dim fade', 'marker-start': 'url(#arrow)', 'marker-end': 'url(#arrow)' }, art, 5);
-    text(dimX - 10, (topY + GY) / 2, '2026', 20, 5, { transform: `rotate(-90 ${dimX - 10} ${(topY + GY) / 2})`, 'text-anchor': 'middle' });
+    const yg = el('g', { class: 'click', role: 'button', tabindex: 0, 'aria-label': S.tests[6] });
+    el('rect', { x: dimX - 28, y: (topY + GY) / 2 - 34, width: 26, height: 68, class: 'hit' }, yg);
+    const yearText = text(dimX - 10, (topY + GY) / 2, '2026', 20, 5, { transform: `rotate(-90 ${dimX - 10} ${(topY + GY) / 2})`, 'text-anchor': 'middle' }, yg);
+    onActivate(yg, () => peekYear(yearText));
     const wy = GY + 62;
     el('line', { x1: X(-44), y1: Y(-8) + 6, x2: X(-44), y2: wy + 8, class: 'ink dim fade' }, art, 5);
     el('line', { x1: X(44), y1: Y(-8) + 6, x2: X(44), y2: wy + 8, class: 'ink dim fade' }, art, 5);
@@ -573,7 +704,7 @@ text.hl { fill: var(--led); }
     const rx = 44, ry = 40, rw = 250, rrh = 16;
     const dates = ['2026-01-12', '2026-05-30', '2026-10-02', '2026-12-24'];
     const revs = [S.revHead, ...S.revs.map((d, i) => ['ABCD'[i], dates[i], d])];
-    el('rect', { x: rx, y: ry, width: rw, height: rrh * revs.length, class: 'ink thin' }, art, 9);
+    const revRect = el('rect', { x: rx, y: ry, width: rw, height: rrh * revs.length, class: 'ink thin' }, art, 9);
     revs.forEach((r, i) => {
       if (i) el('line', { x1: rx, y1: ry + rrh * i, x2: rx + rw, y2: ry + rrh * i, class: 'ink thin' }, art, 9);
       const head = i === 0 ? { fill: '#9fb9dd', 'letter-spacing': '0.5' } : {};
@@ -584,6 +715,9 @@ text.hl { fill: var(--led); }
     });
     el('line', { x1: rx + 30, y1: ry, x2: rx + 30, y2: ry + rrh * revs.length, class: 'ink thin' }, art, 9);
     el('line', { x1: rx + 88, y1: ry, x2: rx + 88, y2: ry + rrh * revs.length, class: 'ink thin' }, art, 9);
+    const rg = el('g', { class: 'click', role: 'button', tabindex: 0, 'aria-label': S.tests[5] });
+    el('rect', { x: rx, y: ry, width: rw, height: rrh * revs.length, class: 'hit' }, rg);
+    onActivate(rg, () => submitEcr(revRect));
 
     // detail A
     const blue = PRESENTS[1];
@@ -624,7 +758,29 @@ text.hl { fill: var(--led); }
       text(x, y + 17, v, 15, 9);
     });
 
-    return { leds, wires };
+    // hint rings: one per test step, hidden once that step is done
+    const hintG = el('g', {});
+    const hp = PRESENTS[1];
+    const hled = LEDS[2][3];
+    hintRings = {};
+    [
+      ['present', X(hp.x), Y(-hp.h) - 8],
+      ['spec', 760, 230],
+      ['bauble', X(18), Y(-18)],
+      ['star', X(0), Y(-104)],
+      ['led', X(hled.x), Y(hled.y)],
+      ['ecr', rx + rw - 40, ry + 40],
+      ['year', dimX - 14, (topY + GY) / 2],
+    ].forEach(([k, x, y]) => {
+      hintRings[k] = el('circle', { cx: x, cy: y, r: 16, class: 'hint-ring' + (done.has(k) ? ' gone' : '') }, hintG);
+    });
+
+    return { leds, wires, star: starEl };
+  }
+
+  function onActivate(g, fn) {
+    g.addEventListener('click', fn);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
   }
 
   /* ---------- part highlight and notes ---------- */
@@ -637,6 +793,7 @@ text.hl { fill: var(--led); }
     if (!part) { setNote(S.defaultNote); return; }
     art.querySelectorAll(`[data-part="${part}"]`).forEach(n => n.classList.add('hl'));
     setNote(`${S.itemWord} ${part}: ${S.parts[part][1]}`);
+    complete('spec');
   }
   function hover(g, part) {
     g.addEventListener('pointerenter', () => highlight(part));
@@ -657,7 +814,8 @@ text.hl { fill: var(--led); }
   function applyText() {
     document.documentElement.lang = lang;
     document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-    ['h1', 'p1', 'p2', 'signLead', 'relLbl', 'tolLbl', 'tolVal', 'statusLbl', 'tip', 'kiTitle', 'fmeaTitle', 'fmeaCap'].forEach(k => { $(k).textContent = S[k]; });
+    ['h1', 'p1', 'p2', 'signLead', 'relLbl', 'tolLbl', 'tolVal', 'statusLbl', 'kiTitle', 'fmeaTitle', 'fmeaCap', 'testHint'].forEach(k => { $(k).textContent = S[k]; });
+    renderTests();
     $('label').textContent = name ? S.labelFor(name) : S.label;
     const dear = $('dear');
     dear.hidden = !name;
@@ -722,6 +880,171 @@ text.hl { fill: var(--led); }
   });
   svg.addEventListener('pointerleave', () => cursor.classList.remove('show'));
 
+  /* ---------- test procedure, hints and clickable features ---------- */
+  const TEST_KEYS = ['present', 'spec', 'bauble', 'star', 'led', 'ecr', 'year'];
+  const done = new Set();
+  let hintRings = {};
+  let fault = null, faultT = 0, starBusy = false, yearBusy = false, toastTimer, actx;
+
+  function renderTests() {
+    $('testTitle').textContent = S.testTitle;
+    $('testCount').textContent = S.passed(done.size, TEST_KEYS.length);
+    const ul = $('testList');
+    ul.innerHTML = '';
+    TEST_KEYS.forEach((k, i) => {
+      const li = document.createElement('li');
+      if (done.has(k)) li.className = 'done';
+      const b = document.createElement('button');
+      b.type = 'button';
+      const box = document.createElement('span');
+      box.className = 'box';
+      box.textContent = done.has(k) ? '☑' : '☐';
+      const id = document.createElement('span');
+      id.className = 'id';
+      id.textContent = `TP-0${i + 1}`;
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = S.tests[i];
+      b.append(box, id, txt);
+      b.addEventListener('click', () => pointTo(k));
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+  }
+
+  function pointTo(k) {
+    const r = hintRings[k];
+    if (!r) return;
+    svg.classList.add('hints-on');
+    r.classList.remove('gone', 'flash');
+    r.getBoundingClientRect();
+    r.classList.add('flash');
+    setTimeout(() => { r.classList.remove('flash'); if (done.has(k)) r.classList.add('gone'); }, 2600);
+    svg.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+
+  function complete(k) {
+    if (done.has(k)) return;
+    done.add(k);
+    if (hintRings[k]) hintRings[k].classList.add('gone');
+    renderTests();
+    if (done.size === TEST_KEYS.length) setTimeout(celebrate, 1500);
+  }
+
+  function showHints() {
+    svg.classList.add('hints-on');
+    setTimeout(() => toast(S.hintStart, 6000), 2500);
+  }
+
+  function toast(msg, ms = 4500) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  }
+
+  function bell() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = actx.currentTime;
+      [1318.5, 2637, 3951].forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.12 / (i + 1), now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+        o.connect(g).connect(actx.destination);
+        o.start(now);
+        o.stop(now + 1.5);
+      });
+    } catch (e) { /* no sound available; the swing still shows */ }
+  }
+
+  function ringBauble(g) {
+    g.classList.remove('swing');
+    g.getBoundingClientRect();
+    g.classList.add('swing');
+    bell();
+    toast(S.ding, 2500);
+    complete('bauble');
+  }
+
+  function recalibrate() {
+    if (starBusy) return;
+    starBusy = true;
+    const s = parts.star, cx = X(0), cy = Y(-104);
+    const set = a => s.setAttribute('transform', `rotate(${a.toFixed(2)} ${cx} ${cy})`);
+    const finish = () => { set(-2); starBusy = false; toast(S.starEnd); complete('star'); };
+    toast(S.starStart, 2000);
+    if (reduce) { finish(); return; }
+    const t0 = performance.now();
+    (function step(now) {
+      const t = (now - t0) / 1000;
+      if (t < 1.1) { set(-2 + 360 * (1 - Math.pow(1 - t / 1.1, 3))); requestAnimationFrame(step); }
+      else if (t < 1.9) { set(-2 + Math.sin((t - 1.1) * 18) * 8 * (1 - (t - 1.1) / 0.8)); requestAnimationFrame(step); }
+      else finish();
+    })(t0);
+  }
+
+  function clearFault() {
+    if (fault !== null && parts.leds[fault]) parts.leds[fault].classList.remove('dead');
+    fault = null;
+  }
+
+  function clickLed(i) {
+    if (!powered) { toast(S.needPower, 2500); return; }
+    if (fault === null) {
+      let f;
+      do { f = Math.floor(Math.random() * parts.leds.length); } while (f === i && parts.leds.length > 1);
+      timers.forEach(clearTimeout);
+      timers = [];
+      parts.leds.forEach(l => l.classList.remove('on', 'party'));
+      parts.wires.forEach(w => w.classList.remove('live'));
+      parts.leds[f].classList.add('dead');
+      fault = f;
+      faultT = performance.now();
+      toast(S.ledFault, 8000);
+      return;
+    }
+    if (i === fault) {
+      const secs = (performance.now() - faultT) / 1000;
+      clearFault();
+      setPower(true, !reduce);
+      toast(S.ledFixed(secs));
+      complete('led');
+    } else {
+      toast(S.ledOk(i + 1), 2500);
+    }
+  }
+
+  function peekYear(t) {
+    if (yearBusy) return;
+    yearBusy = true;
+    t.textContent = '2027';
+    t.classList.add('year-flash');
+    toast(S.year);
+    complete('year');
+    setTimeout(() => { t.textContent = '2026'; t.classList.remove('year-flash'); yearBusy = false; }, 3500);
+  }
+
+  function submitEcr(rect) {
+    rect.classList.add('hl');
+    setTimeout(() => rect.classList.remove('hl'), 1800);
+    toast(S.ecr, 5500);
+    complete('ecr');
+  }
+
+  function celebrate() {
+    toast(S.allPassed, 8000);
+    bell();
+    if (!powered) setPower(true, false);
+    if (reduce) return;
+    parts.leds.forEach((l, i) => { l.style.animationDelay = `${(i % 6) * 0.15}s`; l.classList.add('party'); });
+    setTimeout(() => parts.leds.forEach((l, i) => { l.classList.remove('party'); l.style.animationDelay = `${(i * 0.37) % 2.4}s`; }), 6500);
+  }
+
   /* ---------- draw-in, power and approval stamp ---------- */
   applyText();
   let parts = build();
@@ -740,6 +1063,7 @@ text.hl { fill: var(--led); }
   }
 
   function setPower(on, animate) {
+    clearFault();
     powered = on;
     powerBtn.textContent = on ? S.powerOff : S.powerOn;
     timers.forEach(clearTimeout);
@@ -790,6 +1114,7 @@ text.hl { fill: var(--led); }
         n.style.strokeDashoffset = '';
       });
       setPower(true, true);
+      showHints();
     }, (maxStep * STEP + 1) * 1000));
   }
 
@@ -801,6 +1126,7 @@ text.hl { fill: var(--led); }
     const wasOn = powered;
     timers.forEach(clearTimeout);
     timers = [];
+    fault = null;
     parts = build();
     setPower(wasOn, false);
     $('status').textContent = approved ? S.approved : S.inReview;
@@ -810,6 +1136,7 @@ text.hl { fill: var(--led); }
   $('redraw').addEventListener('click', () => {
     timers.forEach(clearTimeout);
     timers = [];
+    fault = null;
     parts = build();
     setStamp(null);
     setPower(false, false);
@@ -819,6 +1146,7 @@ text.hl { fill: var(--led); }
   if (reduce) {
     setPower(true, false);
     setStamp('still');
+    showHints();
   } else {
     drawIn();
   }
