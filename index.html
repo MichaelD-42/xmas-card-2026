@@ -248,7 +248,8 @@ button.music[aria-pressed="true"] { background: var(--line); color: var(--paper-
 @keyframes burst { 0% { transform: scale(0.05); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 #fx { pointer-events: none; }
 polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
-#cert {
+[hidden] { display: none !important; }   /* without this, #cert's display:grid beats the hidden attribute */
+#cert:not([hidden]) {
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -304,7 +305,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
 .cert-sign { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .cert-sign .sig { border-top: 1px solid var(--line); padding-top: 0.3rem; min-width: 10rem; font-family: var(--font-draw); color: var(--line-dim); }
 .cert-sign .sig strong { color: var(--line); font-weight: 600; font-size: 1.15rem; }
-.cert-stamp { border: 3px solid var(--stamp); color: var(--stamp); font-family: var(--font-draw); font-weight: 700; letter-spacing: 0.15em; padding: 0.3rem 0.7rem; transform: rotate(-6deg); font-size: 1.2rem; }
+.cert-stamp { border: 3px solid var(--stamp); color: var(--stamp); font-family: var(--font-draw); font-weight: 700; letter-spacing: 0.15em; padding: 0.3rem 0.7rem; transform: rotate(-6deg); font-size: 1.2rem; max-width: 15rem; text-align: center; line-height: 1.2; }
 .cert-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
 @keyframes stamp {
   from { opacity: 0; transform: rotate(-7deg) scale(1.8); }
@@ -375,7 +376,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
           <dt id="cResultL"></dt><dd id="cResult"></dd>
         </dl>
         <div class="cert-sign">
-          <div class="sig"><span id="cSignL"></span><br><strong>Michael</strong></div>
+          <div class="sig"><span id="cSignL"></span><br><strong id="cSigner"></strong></div>
           <div class="cert-stamp" id="cStamp"></div>
         </div>
         <div class="cert-actions">
@@ -499,7 +500,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       year: 'Preview: rev. E, 2027. Same team, new tree.',
       allPassed: 'All 7 tests passed. KI-01 closed: the star is straight now. Merry Christmas!',
       musicOff: '♪ Music: off', musicOn: '♪ Music: on',
-      credit: 'Music: an original music-box loop and "Jingle Bells" (James Lord Pierpont, 1857, public domain), played live by your browser.',
+      credit: 'Music: "Silent Night" (Franz Xaver Gruber, 1818) and "Jingle Bells" (James Lord Pierpont, 1857), both public domain, arranged for this card and played live by your browser.',
       cert: {
         sub: 'Holiday release XM-2026-1224, rev. D',
         title: 'Certificate of conformity',
@@ -508,7 +509,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         testsL: 'Tests', tests: '7 / 7 passed',
         timeL: 'Test time', dateL: 'Date', locale: 'en-GB',
         resultL: 'Result', result: 'Approved for the holidays',
-        signL: 'Released by', stamp: 'APPROVED',
+        signL: 'Released by', signer: 'Santa Claus', stamp: 'RELEASED BY SANTA',
         close: 'Close', replay: 'Play the tune again',
       },
       supplyAria: 'Power supply: switch on or off',
@@ -579,7 +580,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       year: 'Vorschau: Index E, 2027. Gleiches Team, neuer Baum.',
       allPassed: 'Alle 7 Tests bestanden. KI-01 geschlossen: Der Stern steht jetzt gerade. Frohe Weihnachten!',
       musicOff: '♪ Musik: aus', musicOn: '♪ Musik: an',
-      credit: 'Musik: eine eigene Spieluhr-Melodie und „Jingle Bells“ (James Lord Pierpont, 1857, gemeinfrei), live im Browser erzeugt.',
+      credit: 'Musik: „Stille Nacht“ (Franz Xaver Gruber, 1818) und „Jingle Bells“ (James Lord Pierpont, 1857), beide gemeinfrei, für diese Karte arrangiert und live im Browser erzeugt.',
       cert: {
         sub: 'Feiertagsfreigabe XM-2026-1224, Index D',
         title: 'Konformitätsbescheinigung',
@@ -588,7 +589,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         testsL: 'Tests', tests: '7 / 7 bestanden',
         timeL: 'Prüfzeit', dateL: 'Datum', locale: 'de-DE',
         resultL: 'Ergebnis', result: 'Freigegeben für die Feiertage',
-        signL: 'Freigegeben von', stamp: 'FREIGEGEBEN',
+        signL: 'Freigegeben von', signer: 'Weihnachtsmann', stamp: 'FREIGEGEBEN VOM WEIHNACHTSMANN',
         close: 'Schließen', replay: 'Melodie nochmal spielen',
       },
       supplyAria: 'Netzteil: ein- oder ausschalten',
@@ -1071,59 +1072,132 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   }
 
   /* ---------- sound: everything is synthesized here, no audio files ---------- */
-  let actx = null, musicBus, fxBus, musicOn = false, musicTimer = null, nextT = 0, step = 0;
+  let actx = null, musicBus, fxBus, noise, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDI note number to frequency
 
   function audio() {
     try {
       if (!actx) {
         actx = new (window.AudioContext || window.webkitAudioContext)();
-        musicBus = actx.createGain();
-        fxBus = actx.createGain();
-        musicBus.gain.value = 0;
-        fxBus.gain.value = 0.9;
-        musicBus.connect(actx.destination);
-        fxBus.connect(actx.destination);
+        const sr = actx.sampleRate, comp = actx.createDynamicsCompressor(), verb = actx.createConvolver(), wet = actx.createGain();
+        // reverb: a generated, decaying noise impulse (about 2.8 s of "room")
+        const len = Math.floor(sr * 2.8), ir = actx.createBuffer(2, len, sr);
+        for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+        verb.buffer = ir;
+        wet.gain.value = 0.32;
+        comp.connect(actx.destination);
+        verb.connect(wet).connect(comp);
+        noise = actx.createBuffer(1, Math.floor(sr * 0.1), sr);
+        const nd = noise.getChannelData(0);
+        for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+        musicBus = actx.createGain(); fxBus = actx.createGain();
+        musicBus.gain.value = 0; fxBus.gain.value = 0.9;
+        [musicBus, fxBus].forEach(b => { b.connect(comp); b.connect(verb); });
       }
       if (actx.state === 'suspended') actx.resume();
       return actx;
     } catch (e) { return null; }   // no Web Audio: the page works silently
   }
 
-  // music-box tone: a sine with two quieter overtones and a fast decay
-  function tone(f, t, dur, vol, bus) {
-    [1, 2, 3.01].forEach((m, i) => {
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = f * m;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol / (1 + i * 2.5), t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(bus);
-      o.start(t);
-      o.stop(t + dur + 0.05);
-    });
+  function osc(type, f, t, end, dest) {
+    const o = actx.createOscillator();
+    o.type = type; o.frequency.value = f;
+    o.connect(dest); o.start(t); o.stop(end);
+    return o;
+  }
+  function amp(t, attack, peak, end, bus) {   // gain node: fast attack, exponential fade until `end`
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    g.connect(bus);
+    return g;
+  }
+  function lowpass(f, dest) { const b = actx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.7; b.connect(dest); return b; }
+
+  // celesta: FM bell; the modulation falls fast, so the strike is bright and the tail is pure
+  function bellI(n, t, d, v, bus) {
+    const f = hz(n), g = amp(t, 0.004, v, t + d, bus), car = osc('sine', f, t, t + d + 0.05, g), mi = actx.createGain();
+    mi.gain.setValueAtTime(f * 2.2, t);
+    mi.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.5);
+    mi.connect(car.frequency);
+    osc('sine', f * 4, t, t + d + 0.05, mi);
+  }
+  // string pad: two detuned saws per note through a soft low-pass, slow attack and release
+  function padI(notes, t, d, v, bus) {
+    const g = actx.createGain(), a = Math.min(0.35, d * 0.4), lp = lowpass(1100, g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + a);
+    g.gain.setValueAtTime(v, t + d);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.8);
+    g.connect(bus);
+    notes.forEach(n => [-6, 6].forEach(c => { osc('sawtooth', hz(n), t, t + d + 0.9, lp).detune.value = c; }));
+  }
+  function bassI(n, t, d, v, bus) { osc('triangle', hz(n), t, t + d + 0.1, lowpass(600, amp(t, 0.01, v, t + d, bus))); }
+  function harpI(n, t, d, v, bus) {
+    osc('triangle', hz(n), t, t + d + 0.05, amp(t, 0.003, v, t + d, bus));
+    osc('sine', hz(n + 12), t, t + d * 0.4 + 0.05, amp(t, 0.003, v * 0.3, t + d * 0.4, bus));
+  }
+  function sleighI(t, v, bus) {   // three quick high noise hits, like a strap of small bells
+    const hp = actx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 7000; hp.connect(bus);
+    for (let k = 0; k < 3; k++) {
+      const s = actx.createBufferSource(), tk = t + k * 0.018;
+      s.buffer = noise;
+      s.connect(amp(tk, 0.002, v * (1 - k * 0.25), tk + 0.07, hp));
+      s.start(tk); s.stop(tk + 0.1);
+    }
   }
 
   function bell() {
     if (!audio()) return;
     const t = actx.currentTime;
-    tone(hz(88), t, 1.4, 0.12, fxBus);
-    tone(hz(95), t + 0.03, 1.1, 0.05, fxBus);
+    bellI(88, t, 1.6, 0.12, fxBus);
+    bellI(95, t + 0.03, 1.2, 0.05, fxBus);
   }
 
-  // Background loop, composed for this card: C - Am - F - G in 3/4, arpeggio, bass and a short melody.
-  const ARP = [[60, 64, 67, 72, 67, 64], [57, 60, 64, 69, 64, 60], [53, 57, 60, 65, 60, 57], [55, 59, 62, 67, 62, 59]];
-  const BASS = [48, 45, 41, 43];
-  const MEL = { 0: [76, 3], 4: [74, 2], 6: [72, 5], 12: [69, 3], 16: [72, 2], 18: [71, 5] };
-  const EIGHTH = 0.27;
+  const CHORDS = {
+    C: { bass: 48, pad: [60, 64, 67], arp: [60, 64, 67, 72, 67, 64] },
+    F: { bass: 41, pad: [60, 65, 69], arp: [53, 57, 60, 65, 60, 57] },
+    G: { bass: 43, pad: [59, 62, 67], arp: [55, 59, 62, 67, 62, 59] },
+    G7: { bass: 43, pad: [59, 65, 67], arp: [55, 59, 65, 67, 65, 59] },
+    D7: { bass: 50, pad: [57, 60, 66], arp: [50, 54, 57, 60, 57, 54] },
+  };
+
+  // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain), 6/8. [MIDI note, eighths]
+  const SN_A = [[67, 1.5], [69, 0.5], [67, 1], [64, 3]], SN_B = [[69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1]];
+  const SN_MEL = [SN_A, SN_A, [[74, 2], [74, 1], [71, 3]], [[72, 2], [72, 1], [67, 3]], SN_B, SN_A, SN_B, SN_A,
+    [[74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1]], [[72, 3], [76, 3]],
+    [[72, 1.5], [67, 0.5], [64, 1], [67, 1.5], [65, 0.5], [62, 1]], [[60, 6]]];
+  const SN_CH = [['C'], ['C'], ['G'], ['C'], ['F'], ['C'], ['F'], ['C'], ['G7'], ['C'], ['C', 'G7'], ['C']];
+  const SN_E = 0.42, SN_LEN = 72;   // seconds per eighth, eighths per verse
+  const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s), length]
+    const ev = [];
+    SN_MEL.forEach((bar, b) => {
+      let p = b * 6;
+      bar.forEach(([n, l]) => { ev.push([p, 'mel', n + 12, l]); p += l; });
+      const part = 6 / SN_CH[b].length;
+      SN_CH[b].forEach((name, k) => {
+        const c = CHORDS[name], p0 = b * 6 + k * part;
+        ev.push([p0, 'bass', c.bass, part], [p0, 'pad', c.pad, part]);
+        for (let i = 0; i < part; i++) ev.push([p0 + i, 'harp', c.arp[(k * part + i) % 6], 1]);
+      });
+    });
+    return ev.sort((a, b) => a[0] - b[0]);
+  })();
+  function playSN([, k, n, l], t) {
+    const d = l * SN_E;
+    if (k === 'mel') bellI(n, t, d * 1.6 + 0.6, 0.1, musicBus);
+    else if (k === 'bass') bassI(n, t, d, 0.16, musicBus);
+    else if (k === 'pad') padI(n, t, d, 0.022, musicBus);
+    else harpI(n, t, 1.2, 0.045, musicBus);
+  }
   function scheduleMusic() {
-    while (nextT < actx.currentTime + 0.3) {
-      const bar = Math.floor(step / 6) % 4, s = step % 6, m = MEL[step % 24];
-      tone(hz(ARP[bar][s]), nextT, 1.1, 0.045, musicBus);
-      if (s === 0) tone(hz(BASS[bar]), nextT, 1.8, 0.06, musicBus);
-      if (m) tone(hz(m[0]), nextT, m[1] * EIGHTH * 1.6, 0.07, musicBus);
-      nextT += EIGHTH;
-      step++;
+    for (;;) {
+      const e = SN[evIdx], t = loopT + e[0] * SN_E;
+      if (t > actx.currentTime + 0.4) break;
+      if (t > actx.currentTime - 0.1) playSN(e, t);   // skip notes missed while the tab was in the background
+      if (++evIdx === SN.length) { evIdx = 0; loopT += SN_LEN * SN_E; }
     }
   }
   function setMusic(on) {
@@ -1134,33 +1208,41 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     clearInterval(musicTimer);
     musicTimer = null;
     if (!actx) return;
-    musicBus.gain.setTargetAtTime(on ? 0.6 : 0.0001, actx.currentTime, 0.15);
+    musicBus.gain.setTargetAtTime(on ? (actx.currentTime < jingleEnd ? 0.12 : 0.6) : 0.0001, actx.currentTime, 0.15);
     if (on) {
-      nextT = actx.currentTime + 0.05;
-      step = 0;
+      loopT = actx.currentTime + 0.05;
+      evIdx = 0;
       scheduleMusic();
       musicTimer = setInterval(scheduleMusic, 80);
     }
   }
 
-  // "Jingle Bells" refrain (James Lord Pierpont, 1857, public domain): [MIDI note, beats]
+  // Finale: "Jingle Bells" refrain (James Lord Pierpont, 1857, public domain). [MIDI note, beats]
   const JA = [[76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4]];
   const JINGLE = [
     ...JA, [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2],
     ...JA, [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4],
   ];
+  const J_CH = ['C', 'C', 'C', 'C', 'F', 'C', 'D7', 'G7', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'];
   function jingle() {
-    if (!audio()) return;
-    const q = 0.26;
-    let t = actx.currentTime + 0.1;
-    if (musicOn) musicBus.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);   // duck the loop under the tune
+    if (!audio() || actx.currentTime < jingleEnd) return;   // no overlapping replays
+    const q = 0.25, t0 = actx.currentTime + 0.1;
+    let t = t0;
     JINGLE.forEach(([n, b]) => {
-      tone(hz(n), t, Math.max(0.4, b * q * 1.6), 0.09, fxBus);
-      tone(hz(n - 12), t, b * q * 1.3, 0.03, fxBus);
+      bellI(n, t, Math.max(0.5, b * q * 1.8), 0.11, fxBus);
+      harpI(n - 12, t, b * q + 0.3, 0.05, fxBus);
       t += b * q;
     });
-    const ms = (t - actx.currentTime) * 1000;
-    setTimeout(() => { if (musicOn) musicBus.gain.setTargetAtTime(0.6, actx.currentTime, 0.3); }, ms);
+    J_CH.forEach((name, bar) => {   // oom-pah: root on 1, fifth on 3, string stabs on 2 and 4, sleigh bells on the eighths
+      const c = CHORDS[name], tb = t0 + bar * 4 * q, fifth = c.bass < 45 ? c.bass + 7 : c.bass - 5;
+      bassI(c.bass, tb, 2 * q, 0.2, fxBus);
+      bassI(fifth, tb + 2 * q, 2 * q, 0.2, fxBus);
+      [1, 3].forEach(k => padI(c.pad, tb + k * q, 0.18, 0.02, fxBus));
+      for (let e = 0; e < 8; e++) sleighI(tb + e * q / 2, e % 2 ? 0.05 : 0.09, fxBus);
+    });
+    jingleEnd = t + 0.5;
+    if (musicOn) musicBus.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);   // duck the background under the tune
+    setTimeout(() => { if (musicOn) musicBus.gain.setTargetAtTime(0.6, actx.currentTime, 0.3); }, (jingleEnd - actx.currentTime) * 1000);
   }
 
   function ringBauble(g) {
@@ -1279,7 +1361,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     [['cTesterL', C.testerL], ['cTester', name || C.tester], ['cTestsL', C.testsL], ['cTests', C.tests],
       ['cTimeL', C.timeL], ['cTime', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} min`],
       ['cDateL', C.dateL], ['cDate', new Date().toLocaleDateString(C.locale, { day: 'numeric', month: 'long', year: 'numeric' })],
-      ['cResultL', C.resultL], ['cResult', C.result], ['cSignL', C.signL], ['cStamp', C.stamp],
+      ['cResultL', C.resultL], ['cResult', C.result], ['cSignL', C.signL], ['cSigner', C.signer], ['cStamp', C.stamp],
       ['certClose', C.close], ['certReplay', C.replay]].forEach(([id, v]) => { $(id).textContent = v; });
     certReturn = document.activeElement;
     $('cert').hidden = false;
