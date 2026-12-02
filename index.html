@@ -500,7 +500,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       year: 'Preview: rev. E, 2027. Same team, new tree.',
       allPassed: 'All 7 tests passed. KI-01 closed: the star is straight now. Merry Christmas!',
       musicOff: '♪ Music: off', musicOn: '♪ Music: on',
-      credit: 'Music: "Silent Night" (Franz Xaver Gruber, 1818) and "Jingle Bells" (James Lord Pierpont, 1857), both public domain, arranged for this card and played live by your browser.',
+      credit: 'Music: "Silent Night" (Franz Xaver Gruber, 1818) and "Jingle Bells" (James Lord Pierpont, 1857), both public domain, arranged as classic rock for this card and played live by your browser.',
       cert: {
         sub: 'Holiday release XM-2026-1224, rev. D',
         title: 'Certificate of conformity',
@@ -580,7 +580,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       year: 'Vorschau: Index E, 2027. Gleiches Team, neuer Baum.',
       allPassed: 'Alle 7 Tests bestanden. KI-01 geschlossen: Der Stern steht jetzt gerade. Frohe Weihnachten!',
       musicOff: '♪ Musik: aus', musicOn: '♪ Musik: an',
-      credit: 'Musik: „Stille Nacht“ (Franz Xaver Gruber, 1818) und „Jingle Bells“ (James Lord Pierpont, 1857), beide gemeinfrei, für diese Karte arrangiert und live im Browser erzeugt.',
+      credit: 'Musik: „Stille Nacht“ (Franz Xaver Gruber, 1818) und „Jingle Bells“ (James Lord Pierpont, 1857), beide gemeinfrei, als Classic-Rock-Version für diese Karte arrangiert und live im Browser erzeugt.',
       cert: {
         sub: 'Feiertagsfreigabe XM-2026-1224, Index D',
         title: 'Konformitätsbescheinigung',
@@ -1072,7 +1072,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   }
 
   /* ---------- sound: everything is synthesized here, no audio files ---------- */
-  let actx = null, musicBus, fxBus, noise, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
+  let actx = null, musicBus, fxBus, noise, curve, organWave, musicOn = false, musicTimer = null, evIdx = 0, loopT = 0, jingleEnd = 0;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDI note number to frequency
 
   function audio() {
@@ -1080,16 +1080,20 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       if (!actx) {
         actx = new (window.AudioContext || window.webkitAudioContext)();
         const sr = actx.sampleRate, comp = actx.createDynamicsCompressor(), verb = actx.createConvolver(), wet = actx.createGain();
-        // reverb: a generated, decaying noise impulse (about 2.8 s of "room")
-        const len = Math.floor(sr * 2.8), ir = actx.createBuffer(2, len, sr);
+        // reverb: a generated, decaying noise impulse (about 2.4 s of "room")
+        const len = Math.floor(sr * 2.4), ir = actx.createBuffer(2, len, sr);
         for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
         verb.buffer = ir;
-        wet.gain.value = 0.32;
+        wet.gain.value = 0.25;
         comp.connect(actx.destination);
         verb.connect(wet).connect(comp);
-        noise = actx.createBuffer(1, Math.floor(sr * 0.1), sr);
+        noise = actx.createBuffer(1, Math.floor(sr * 2.5), sr);   // for drums and sleigh bells
         const nd = noise.getChannelData(0);
         for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+        curve = new Float32Array(2048);   // soft clipping, like an overdriven tube amp
+        for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(4 * (i / 1023.5 - 1));
+        // tonewheel organ: drawbar-like mix of the first harmonics
+        organWave = actx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.7, 0.45, 0.3, 0, 0.15]));
         musicBus = actx.createGain(); fxBus = actx.createGain();
         musicBus.gain.value = 0; fxBus.gain.value = 0.9;
         [musicBus, fxBus].forEach(b => { b.connect(comp); b.connect(verb); });
@@ -1113,7 +1117,29 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     g.connect(bus);
     return g;
   }
+  function hold(t, attack, peak, d, release, bus) {   // gain node: attack, sustain that sags to half over d, release
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(peak * 0.5, t + d);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + release);
+    g.connect(bus);
+    return g;
+  }
   function lowpass(f, dest) { const b = actx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.7; b.connect(dest); return b; }
+  function drive(dest, cabinet) {   // amp distortion, then a low-pass standing in for the speaker cabinet
+    const ws = actx.createWaveShaper();
+    ws.curve = curve; ws.oversample = '4x';
+    ws.connect(lowpass(cabinet, dest));
+    return ws;
+  }
+  function noiseHit(t, type, f, v, len, bus) {
+    const s = actx.createBufferSource(), b = actx.createBiquadFilter();
+    b.type = type; b.frequency.value = f;
+    s.buffer = noise;
+    s.connect(b).connect(amp(t, 0.001, v, t + len, bus));
+    s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05);
+  }
 
   // celesta: FM bell; the modulation falls fast, so the strike is bright and the tail is pure
   function bellI(n, t, d, v, bus) {
@@ -1123,30 +1149,34 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     mi.connect(car.frequency);
     osc('sine', f * 4, t, t + d + 0.05, mi);
   }
-  // string pad: two detuned saws per note through a soft low-pass, slow attack and release
-  function padI(notes, t, d, v, bus) {
-    const g = actx.createGain(), a = Math.min(0.35, d * 0.4), lp = lowpass(1100, g);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + a);
-    g.gain.setValueAtTime(v, t + d);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.8);
-    g.connect(bus);
-    notes.forEach(n => [-6, 6].forEach(c => { osc('sawtooth', hz(n), t, t + d + 0.9, lp).detune.value = c; }));
+  // lead guitar: two saws into the amp, vibrato fades in after the attack
+  function leadI(n, t, d, v, bus) {
+    const f = hz(n), out = drive(hold(t, 0.01, v, d, 0.2, bus), 3200), vib = actx.createGain();
+    vib.gain.setValueAtTime(0, t);
+    vib.gain.setTargetAtTime(f * 0.008, t + 0.2, 0.15);
+    osc('sine', 5.5, t, t + d + 0.3, vib);
+    [0, 7].forEach(c => { const o = osc('sawtooth', f, t, t + d + 0.3, out); o.detune.value = c; vib.connect(o.frequency); });
   }
-  function bassI(n, t, d, v, bus) { osc('triangle', hz(n), t, t + d + 0.1, lowpass(600, amp(t, 0.01, v, t + d, bus))); }
-  function harpI(n, t, d, v, bus) {
-    osc('triangle', hz(n), t, t + d + 0.05, amp(t, 0.003, v, t + d, bus));
-    osc('sine', hz(n + 12), t, t + d * 0.4 + 0.05, amp(t, 0.003, v * 0.3, t + d * 0.4, bus));
+  // rhythm guitar: all notes through one amp, so a power chord distorts as one sound
+  function powerI(notes, t, d, v, bus) {
+    const out = drive(hold(t, 0.005, v, d, 0.12, bus), 2400);
+    notes.forEach(n => osc('sawtooth', hz(n), t, t + d + 0.2, out));
   }
+  function organI(notes, t, d, v, bus) {
+    const lp = lowpass(3500, hold(t, 0.01, v, d, 0.15, bus));
+    notes.forEach(n => osc('sine', hz(n), t, t + d + 0.2, lp).setPeriodicWave(organWave));
+  }
+  function bassI(n, t, d, v, bus) { osc('sawtooth', hz(n), t, t + d + 0.1, lowpass(700, hold(t, 0.005, v, d, 0.08, bus))); }
+  function kick(t, v, bus) {
+    const o = osc('sine', 140, t, t + 0.4, amp(t, 0.002, v, t + 0.35, bus));
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  }
+  function snare(t, v, bus) { noiseHit(t, 'highpass', 1800, v, 0.18, bus); osc('triangle', 190, t, t + 0.12, amp(t, 0.001, v * 0.6, t + 0.1, bus)); }
+  function hat(t, v, bus) { noiseHit(t, 'highpass', 8000, v, 0.04, bus); }
+  function crash(t, v, bus) { noiseHit(t, 'highpass', 4500, v, 1.8, bus); }
   function sleighI(t, v, bus) {   // three quick high noise hits, like a strap of small bells
-    const hp = actx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 7000; hp.connect(bus);
-    for (let k = 0; k < 3; k++) {
-      const s = actx.createBufferSource(), tk = t + k * 0.018;
-      s.buffer = noise;
-      s.connect(amp(tk, 0.002, v * (1 - k * 0.25), tk + 0.07, hp));
-      s.start(tk); s.stop(tk + 0.1);
-    }
+    for (let k = 0; k < 3; k++) noiseHit(t + k * 0.018, 'highpass', 7000, v * (1 - k * 0.25), 0.07, bus);
   }
 
   function bell() {
@@ -1156,47 +1186,59 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     bellI(95, t + 0.03, 1.2, 0.05, fxBus);
   }
 
-  const CHORDS = {
-    C: { bass: 48, pad: [60, 64, 67], arp: [60, 64, 67, 72, 67, 64] },
-    F: { bass: 41, pad: [60, 65, 69], arp: [53, 57, 60, 65, 60, 57] },
-    G: { bass: 43, pad: [59, 62, 67], arp: [55, 59, 62, 67, 62, 59] },
-    G7: { bass: 43, pad: [59, 65, 67], arp: [55, 59, 65, 67, 65, 59] },
-    D7: { bass: 50, pad: [57, 60, 66], arp: [50, 54, 57, 60, 57, 54] },
+  const CHORDS = {   // bass = root for bass and power chords, pad = organ voicing
+    C: { bass: 48, pad: [60, 64, 67] },
+    F: { bass: 41, pad: [60, 65, 69] },
+    G: { bass: 43, pad: [59, 62, 67] },
+    G7: { bass: 43, pad: [59, 65, 67] },
+    D7: { bass: 50, pad: [57, 60, 66] },
   };
 
-  // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain), 6/8. [MIDI note, eighths]
+  // Background: "Silent Night" (Franz Xaver Gruber, 1818, public domain) as a 12/8 rock ballad.
+  // Verse 1: celesta and organ, quiet hi-hat. Drum fill. Verse 2: lead guitar, power chords, full drums.
   const SN_A = [[67, 1.5], [69, 0.5], [67, 1], [64, 3]], SN_B = [[69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1]];
   const SN_MEL = [SN_A, SN_A, [[74, 2], [74, 1], [71, 3]], [[72, 2], [72, 1], [67, 3]], SN_B, SN_A, SN_B, SN_A,
     [[74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1]], [[72, 3], [76, 3]],
-    [[72, 1.5], [67, 0.5], [64, 1], [67, 1.5], [65, 0.5], [62, 1]], [[60, 6]]];
+    [[72, 1.5], [67, 0.5], [64, 1], [67, 1.5], [65, 0.5], [62, 1]], [[60, 6]]];   // [MIDI note, eighths]
   const SN_CH = [['C'], ['C'], ['G'], ['C'], ['F'], ['C'], ['F'], ['C'], ['G7'], ['C'], ['C', 'G7'], ['C']];
-  const SN_E = 0.42, SN_LEN = 72;   // seconds per eighth, eighths per verse
-  const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s), length]
+  const SN_E = 0.33, SN_LEN = 144;   // seconds per eighth, eighths per loop (two verses)
+  const SN = (() => {   // one sorted event list: [position in eighths, instrument, note(s) or volume, length]
     const ev = [];
-    SN_MEL.forEach((bar, b) => {
-      let p = b * 6;
-      bar.forEach(([n, l]) => { ev.push([p, 'mel', n + 12, l]); p += l; });
-      const part = 6 / SN_CH[b].length;
+    for (let v = 0; v < 2; v++) SN_MEL.forEach((bar, b) => {
+      const p0 = v * 72 + b * 6, part = 6 / SN_CH[b].length;
+      let p = p0;
+      bar.forEach(([n, l]) => { ev.push([p, v ? 'lead' : 'bell', v ? n : n + 12, l]); p += l; });
       SN_CH[b].forEach((name, k) => {
-        const c = CHORDS[name], p0 = b * 6 + k * part;
-        ev.push([p0, 'bass', c.bass, part], [p0, 'pad', c.pad, part]);
-        for (let i = 0; i < part; i++) ev.push([p0 + i, 'harp', c.arp[(k * part + i) % 6], 1]);
+        const c = CHORDS[name], pc = p0 + k * part;
+        ev.push([pc, 'organ', c.pad, part]);
+        if (!v) { ev.push([pc, 'bass', c.bass, part]); return; }
+        ev.push([pc, 'power', c.bass, part]);
+        for (let i = 0; i < part; i += 3) ev.push([pc + i, 'bass', c.bass, 3]);
       });
+      if (v) {
+        ev.push([p0, 'kick'], [p0 + 3, 'snare', 0.22], [p0 + 5, 'kick']);
+        for (let i = 0; i < 6; i++) ev.push([p0 + i, 'hat', i % 3 ? 0.03 : 0.06]);
+      } else ev.push([p0, 'hat', 0.04], [p0 + 3, 'hat', 0.04]);
     });
+    ev.push([69, 'snare', 0.12], [70, 'snare', 0.16], [71, 'snare', 0.22], [72, 'crash']);
     return ev.sort((a, b) => a[0] - b[0]);
   })();
-  function playSN([, k, n, l], t) {
-    const d = l * SN_E;
-    if (k === 'mel') bellI(n, t, d * 1.6 + 0.6, 0.1, musicBus);
-    else if (k === 'bass') bassI(n, t, d, 0.16, musicBus);
-    else if (k === 'pad') padI(n, t, d, 0.022, musicBus);
-    else harpI(n, t, 1.2, 0.045, musicBus);
-  }
+  const SN_PLAY = {
+    bell: (n, d, t) => bellI(n, t, d * 1.6 + 0.6, 0.1, musicBus),
+    lead: (n, d, t) => leadI(n, t, d, 0.05, musicBus),
+    organ: (n, d, t) => organI(n, t, d, 0.035, musicBus),
+    power: (n, d, t) => powerI([n, n + 7, n + 12], t, d, 0.03, musicBus),
+    bass: (n, d, t) => bassI(n, t, d, 0.12, musicBus),
+    kick: (n, d, t) => kick(t, 0.45, musicBus),
+    snare: (v, d, t) => snare(t, v, musicBus),
+    hat: (v, d, t) => hat(t, v, musicBus),
+    crash: (n, d, t) => crash(t, 0.12, musicBus),
+  };
   function scheduleMusic() {
     for (;;) {
-      const e = SN[evIdx], t = loopT + e[0] * SN_E;
+      const [p, k, n, l = 1] = SN[evIdx], t = loopT + p * SN_E;
       if (t > actx.currentTime + 0.4) break;
-      if (t > actx.currentTime - 0.1) playSN(e, t);   // skip notes missed while the tab was in the background
+      if (t > actx.currentTime - 0.1) SN_PLAY[k](n, l * SN_E, t);   // skip notes missed while the tab was in the background
       if (++evIdx === SN.length) { evIdx = 0; loopT += SN_LEN * SN_E; }
     }
   }
@@ -1217,7 +1259,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     }
   }
 
-  // Finale: "Jingle Bells" refrain (James Lord Pierpont, 1857, public domain). [MIDI note, beats]
+  // Finale: "Jingle Bells" refrain (James Lord Pierpont, 1857, public domain) as a rock boogie. [MIDI note, beats]
   const JA = [[76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4]];
   const JINGLE = [
     ...JA, [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2],
@@ -1226,21 +1268,33 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
   const J_CH = ['C', 'C', 'C', 'C', 'F', 'C', 'D7', 'G7', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'];
   function jingle() {
     if (!audio() || actx.currentTime < jingleEnd) return;   // no overlapping replays
-    const q = 0.25, t0 = actx.currentTime + 0.1;
+    const q = 0.28, t0 = actx.currentTime + 0.1, B = fxBus;
     let t = t0;
-    JINGLE.forEach(([n, b]) => {
-      bellI(n, t, Math.max(0.5, b * q * 1.8), 0.11, fxBus);
-      harpI(n - 12, t, b * q + 0.3, 0.05, fxBus);
+    JINGLE.forEach(([n, b]) => {   // lead guitar, doubled an octave up by the celesta
+      leadI(n, t, b * q, 0.055, B);
+      bellI(n + 12, t, Math.max(0.5, b * q * 1.5), 0.035, B);
       t += b * q;
     });
-    J_CH.forEach((name, bar) => {   // oom-pah: root on 1, fifth on 3, string stabs on 2 and 4, sleigh bells on the eighths
-      const c = CHORDS[name], tb = t0 + bar * 4 * q, fifth = c.bass < 45 ? c.bass + 7 : c.bass - 5;
-      bassI(c.bass, tb, 2 * q, 0.2, fxBus);
-      bassI(fifth, tb + 2 * q, 2 * q, 0.2, fxBus);
-      [1, 3].forEach(k => padI(c.pad, tb + k * q, 0.18, 0.02, fxBus));
-      for (let e = 0; e < 8; e++) sleighI(tb + e * q / 2, e % 2 ? 0.05 : 0.09, fxBus);
+    J_CH.forEach((name, bar) => {
+      const c = CHORDS[name], r = c.bass, tb = t0 + bar * 4 * q;
+      if (bar === 0 || bar === 8) crash(tb, 0.12, B);
+      if (bar === J_CH.length - 1) {   // big ending: one held chord, crash, kick
+        powerI([r, r + 7, r + 12], tb, 2.6, 0.045, B);
+        organI(c.pad, tb, 2.6, 0.03, B);
+        bassI(r - 12, tb, 2.6, 0.14, B);
+        kick(tb, 0.5, B); crash(tb, 0.16, B);
+        return;
+      }
+      for (let k = 0; k < 4; k++) {
+        const tk = tb + k * q;
+        powerI([r, r + [7, 9, 10, 9][k]], tk, q * 0.8, 0.04, B);   // boogie riff: fifth, sixth, flat seventh, sixth
+        bassI(r + [0, 4, 7, 9][k], tk, q * 0.9, 0.13, B);           // walking bass: root, third, fifth, sixth
+        if (k % 2) { snare(tk, 0.2, B); organI(c.pad, tk, q * 0.5, 0.025, B); } else kick(tk, 0.45, B);
+        hat(tk, 0.05, B); hat(tk + q / 2, 0.03, B);
+        sleighI(tk, 0.06, B); sleighI(tk + q / 2, 0.035, B);
+      }
     });
-    jingleEnd = t + 0.5;
+    jingleEnd = t + 2.5;
     if (musicOn) musicBus.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);   // duck the background under the tune
     setTimeout(() => { if (musicOn) musicBus.gain.setTargetAtTime(0.6, actx.currentTime, 0.3); }, (jingleEnd - actx.currentTime) * 1000);
   }
