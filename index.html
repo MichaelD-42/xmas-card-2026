@@ -881,7 +881,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
       text(x, y, k, 9, 9, { fill: '#9fb9dd', 'letter-spacing': '1.5' });
       text(x, y + 17, v, 15, 9);
     });
-    text(tx + tw, ty + th + 18, 'Co-Authored-By: Claude Opus 5.5', 11, 9, { 'text-anchor': 'end', fill: '#9fb9dd', 'letter-spacing': '0.5' });
+    text(tx + tw, ty - 8, 'Co-Authored-By: Claude Opus 5.5', 11, 9, { 'text-anchor': 'end', fill: '#9fb9dd', 'letter-spacing': '0.5' });
 
     // hint rings: one per test step, hidden once that step is done
     const hintG = el('g', {});
