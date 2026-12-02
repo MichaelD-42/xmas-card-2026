@@ -302,9 +302,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
 }
 .cert-card dt { color: var(--line-dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; padding-top: 0.15rem; }
 .cert-card dd { margin: 0; font-variant-numeric: tabular-nums; }
-.cert-sign { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
-.cert-sign .sig { border-top: 1px solid var(--line); padding-top: 0.3rem; min-width: 10rem; font-family: var(--font-draw); color: var(--line-dim); }
-.cert-sign .sig strong { color: var(--line); font-weight: 600; font-size: 1.15rem; }
+.cert-sign { display: flex; justify-content: flex-end; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .cert-stamp { border: 3px solid var(--stamp); color: var(--stamp); font-family: var(--font-draw); font-weight: 700; letter-spacing: 0.15em; padding: 0.3rem 0.7rem; transform: rotate(-6deg); font-size: 1.2rem; max-width: 15rem; text-align: center; line-height: 1.2; }
 .cert-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
 @keyframes stamp {
@@ -376,7 +374,6 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
           <dt id="cResultL"></dt><dd id="cResult"></dd>
         </dl>
         <div class="cert-sign">
-          <div class="sig"><span id="cSignL"></span><br><strong id="cSigner"></strong></div>
           <div class="cert-stamp" id="cStamp"></div>
         </div>
         <div class="cert-actions">
@@ -509,7 +506,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         testsL: 'Tests', tests: '7 / 7 passed',
         timeL: 'Test time', dateL: 'Date', locale: 'en-GB',
         resultL: 'Result', result: 'Approved for the holidays',
-        signL: 'Released by', signer: 'Santa Claus', stamp: 'RELEASED BY SANTA',
+        stamp: 'RELEASED BY SANTA',
         close: 'Close', replay: 'Play the tune again',
       },
       supplyAria: 'Power supply: switch on or off',
@@ -589,7 +586,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
         testsL: 'Tests', tests: '7 / 7 bestanden',
         timeL: 'Prüfzeit', dateL: 'Datum', locale: 'de-DE',
         resultL: 'Ergebnis', result: 'Freigegeben für die Feiertage',
-        signL: 'Freigegeben von', signer: 'Weihnachtsmann', stamp: 'FREIGEGEBEN VOM WEIHNACHTSMANN',
+        stamp: 'FREIGEGEBEN VOM WEIHNACHTSMANN',
         close: 'Schließen', replay: 'Melodie nochmal spielen',
       },
       supplyAria: 'Netzteil: ein- oder ausschalten',
@@ -1485,7 +1482,7 @@ polygon.star-gold { fill: var(--led); stroke: var(--led); filter: url(#glow); }
     [['cTesterL', C.testerL], ['cTester', name || C.tester], ['cTestsL', C.testsL], ['cTests', C.tests],
       ['cTimeL', C.timeL], ['cTime', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} min`],
       ['cDateL', C.dateL], ['cDate', new Date().toLocaleDateString(C.locale, { day: 'numeric', month: 'long', year: 'numeric' })],
-      ['cResultL', C.resultL], ['cResult', C.result], ['cSignL', C.signL], ['cSigner', C.signer], ['cStamp', C.stamp],
+      ['cResultL', C.resultL], ['cResult', C.result], ['cStamp', C.stamp],
       ['certClose', C.close], ['certReplay', C.replay]].forEach(([id, v]) => { $(id).textContent = v; });
     certReturn = document.activeElement;
     $('cert').hidden = false;
